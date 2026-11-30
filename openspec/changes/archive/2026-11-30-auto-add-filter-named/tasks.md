@@ -13,13 +13,13 @@
 
 ## 3. Verify
 
-- [ ] 3.1 Run `/simplify` without an argument and commit its edits
-- [ ] 3.2 Run `openspec validate --strict --all`
-- [ ] 3.3 Run the `test` that `.github/agent-process-quality.json` declares
+- [x] 3.1 Run `/simplify` without an argument and commit its edits
+- [x] 3.2 Run `openspec validate --strict --all`
+- [x] 3.3 Run the `test` that `.github/agent-process-quality.json` declares
 
 ## 4. Deliver
 
-- [ ] 4.1 Run `agent-process archive_change auto-add-filter-named`, then `gh pr create --title "fix: auto-add-filter-named" --body-file <report>`. The report names the tracking issue as a plain reference, carries the scenario-to-test map, states that a consumer which already enabled the workflow with another filter gets no row and corrects it in the UI, and names the principles it interacts with (§IV, §VII)
+- [x] 4.1 Run `agent-process archive_change auto-add-filter-named`, then `gh pr create --title "fix: auto-add-filter-named" --body-file <report>`. The report names the tracking issue as a plain reference, carries the scenario-to-test map, states that a consumer which already enabled the workflow with another filter gets no row and corrects it in the UI, and names the principles it interacts with (§IV, §VII)
 - [ ] 4.2 Run `gh pr merge <PR> --auto --squash`, then `agent-process wait_for_pr <PR>` and handle review threads per the delivery procedure
 
 ## Scenario → test map
