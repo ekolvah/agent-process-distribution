@@ -9,7 +9,7 @@
 
 ## 2. Implementation
 
-- [ ] 2.1 In `skills/agent-process/scripts/manual.py` set `WORKFLOWS["Auto-add to project"]` to `Auto-add to project (this repository, filter is:issue,pr is:open)`; verify `python -m pytest tests/publisher/test_init_remote.py -q` is green and commit with the tick
+- [x] 2.1 In `skills/agent-process/scripts/manual.py` set `WORKFLOWS["Auto-add to project"]` to `Auto-add to project (this repository, filter is:issue,pr is:open)`; verify `python -m pytest tests/publisher/test_init_remote.py -q` is green and commit with the tick
 
 ## 3. Verify
 
