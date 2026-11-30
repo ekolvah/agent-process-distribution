@@ -4,8 +4,8 @@
 
 ## 1. RED
 
-- [ ] 1.1 In `tests/publisher/test_init_remote.py::test_manual_actions_are_printed`, assert in both modes that the workflows row contains `is:issue,pr is:open`
-- [ ] 1.2 Run `agent-process check_red` on both parametrisations of `test_manual_actions_are_printed`, verify they fail because the row lacks the filter, and commit RED with the group 1 ticks
+- [x] 1.1 In `tests/publisher/test_init_remote.py::test_manual_actions_are_printed`, assert in both modes that the workflows row contains `is:issue,pr is:open`
+- [x] 1.2 Run `agent-process check_red` on both parametrisations of `test_manual_actions_are_printed`, verify they fail because the row lacks the filter, and commit RED with the group 1 ticks
 
 ## 2. Implementation
 
