@@ -399,6 +399,7 @@ def test_manual_actions_are_printed(
     manual = _manual_rows(capfd.readouterr().out)
     workflows, areas = (_row(manual, label) for label in PROJECT_ROWS)
     assert "Area" in areas and "--area" in areas
+    assert "is:issue,pr is:open" in workflows, workflows
     if mode == "--confirm":
         assert "Auto-add to project" in workflows, workflows
         assert not [name for name in KEPT if name in workflows], workflows

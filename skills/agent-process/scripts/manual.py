@@ -20,7 +20,7 @@ T = TypeVar("T")
 # The built-in workflows of the template by API name, with their targets (the `state` spec's
 # template requirement); the API exposes only a workflow's name and whether it is enabled.
 WORKFLOWS = {
-    "Auto-add to project": "Auto-add to project (this repository)",
+    "Auto-add to project": "Auto-add to project (this repository, filter is:issue,pr is:open)",
     "Item added to project": "Item added -> Todo",
     "Item reopened": "Item reopened -> Todo",
     "Item closed": "Item closed -> Done",

@@ -1,0 +1,41 @@
+{
+  "verdict": "approve",
+  "round": 1,
+  "reviewer": "architect-reviewer",
+  "reasoning": "A one-string fix to the printed manual row, test-first through the existing scenario test, with the platform limit (no API sets the filter) on record in ADR 0027 and the cited GitHub page.",
+  "classes": {
+    "simpler": {
+      "evidence": "The change is already the minimum: one value of WORKFLOWS (manual.py:23) and one assertion in test_manual_actions_are_printed. Setting the filter through the API is impossible (ADR 0027: no mutation, no gh command), and reading the current filter to print a row only on mismatch is impossible for the same reason, so the proposal's Impact accepts that an already-enabled workflow with another filter gets no row.",
+      "result": "ok"
+    },
+    "map": {
+      "evidence": "The delta has one scenario, distribution / Manual actions; tasks.md maps it to tests/publisher/test_init_remote.py::test_manual_actions_are_printed, which already asserts the workflows row and gains the filter assertion in task 1.1.",
+      "result": "ok"
+    },
+    "red": {
+      "evidence": "Tasks 1.1-1.2 add the filter assertion to both parametrisations and run check_red. Both fail before 2.1: the dry-run branch (manual.py:122) prints list(WORKFLOWS) values, and the confirmed branch prints WORKFLOWS['Auto-add to project'], and neither contains `is:issue,pr is:open` today.",
+      "result": "ok"
+    },
+    "platform": {
+      "evidence": "The filter is set only in the UI: proposal cites the GitHub page sentence and ADR 0027 (Workflows read-only, `ProjectV2.workflows { name enabled }`, no mutation). The template filter `is:issue,pr is:open` was observed on Project 4 (ADR 0027 line 292). The copy losing Auto-add is the 2026-09-30 observation recorded at tests/publisher/init_harness.py:90. The bug-only result is the person's 2026-11-30 observation. The fix does not depend on why the filter showed bug-only (a UI prefill or the person's input), only on the template value being named.",
+      "result": "ok"
+    },
+    "replaced": {
+      "evidence": "No project-declared input is replaced and no guard is dropped; the WORKFLOWS keys and the missing-workflow logic (manual.py:477) are unchanged.",
+      "result": "ok"
+    },
+    "catcher": {
+      "evidence": "No catcher is named. The residual case (an already-enabled workflow with another filter) is stated as undetectable and goes into the PR report (task 4.1), and the proposal's Impact records it.",
+      "result": "ok"
+    },
+    "length": {
+      "evidence": "Requirement: +11 words ('and for *Auto-add to project* the template's filter `is:issue,pr is:open`'); scenario: +5 words ('with the filter `is:issue,pr is:open`'). The test asserts the filter string and the existing 'Auto-add to project' name, which together cover every added word that carries content.",
+      "result": "ok"
+    },
+    "bespoke": {
+      "evidence": "The `## Standard approach` in proposal.md cites GitHub's adding-items-automatically page: the filter is typed in the UI and no API sets it, so naming the value in the printed step is the available fix. The plan adds no script or check, so no design.md decision is owed, and skipping design.md is justified for one string.",
+      "result": "ok"
+    }
+  },
+  "scenario_coverage": []
+}
