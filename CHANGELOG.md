@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.34.3](https://github.com/ekolvah/agent-process-distribution/compare/v3.34.2...v3.34.3) (2026-12-01)
+
+
+### Bug Fixes
+
+* auto-add-filter-named ([#529](https://github.com/ekolvah/agent-process-distribution/issues/529)) ([3f61fe9](https://github.com/ekolvah/agent-process-distribution/commit/3f61fe9d1e3d26c3ccbb994c0fa899fafc0e70b0))
+
 ## [3.34.2](https://github.com/ekolvah/agent-process-distribution/compare/v3.34.1...v3.34.2) (2026-11-28)
 
 
