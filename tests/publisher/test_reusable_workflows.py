@@ -546,6 +546,11 @@ def test_agent_review_reviews_every_head_and_enforces_threads() -> None:
     assert claude["uses"].startswith("anthropics/claude-code-action@")
     assert claude["with"]["claude_code_oauth_token"] == "${{ secrets.claude_code_oauth_token }}"
     assert claude["with"]["github_token"] == "${{ github.token }}"
+    # Scenario: Agent account's PR — the caller's own variable names the one admitted bot.
+    assert (
+        claude["with"].get("allowed_bots"),
+        [p.name for p in WORKFLOWS.glob("*.yml") if "allowed_bots: '*'" in p.read_text("utf-8")],
+    ) == ("${{ vars.AGENT_BOT }}", [])
     assert "mcp__github_inline_comment__create_inline_comment" in claude["with"]["claude_args"]
     assert "--json-schema" not in claude["with"]["claude_args"]
     # The job alone writes the closing comment: a model that could post it would leave

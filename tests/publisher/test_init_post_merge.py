@@ -90,6 +90,7 @@ POST_MERGE = [
     "protection",
     "agent-collaborator",
     "agent-project",
+    "agent-variable",
     "approval-ruleset",
     "auto-merge",
 ]
@@ -110,7 +111,7 @@ POST_MERGE_CALLS = (
 
 def _post_merge_call(args: list[str]) -> bool:
     text = " ".join(args)
-    commands = (["pr", "view"], ["repo", "edit"])
+    commands = (["pr", "view"], ["repo", "edit"], ["variable", "set"])
     return args[0] == "auth" or args[:2] in commands or any(w in text for w in POST_MERGE_CALLS)
 
 
@@ -131,6 +132,7 @@ def _done_states(sb: Sandbox) -> None:
     sb.github.required_checks = list(PROCESS_CHECKS)
     sb.github.permissions[AGENT_TOKEN] = "WRITE"
     sb.github.project_writers.add(AGENT)
+    sb.github.variables["AGENT_BOT"] = AGENT
     sb.github.rulesets[1000] = {**APPROVAL, "id": 1000, "source_type": "Repository"}
     sb.github.allow_auto_merge = True
 
@@ -203,7 +205,7 @@ def test_post_merge_steps_are_written(
     assert [label for status, label in statuses if status == "written"] == POST_MERGE, out
     assert AGENT_TOKEN not in printed.out + printed.err
     assert _non_reads(runner) == sorted(
-        ["ruleset", "ruleset", "collaborator", "accept", "project-role", "auto-merge"]
+        ["ruleset", "ruleset", "collaborator", "accept", "project-role", "variable", "auto-merge"]
     )
     assert not _pushes(runner)
     github = sandbox.github
@@ -211,6 +213,7 @@ def test_post_merge_steps_are_written(
     assert names == {APPROVAL["name"], PROCESS_RULESET["name"]}, github.rulesets
     assert github.allow_auto_merge and github.permissions[AGENT_TOKEN] == "WRITE"
     assert AGENT in github.project_writers
+    assert github.variables["AGENT_BOT"] == AGENT
     as_agent = []
     for args, env in github.calls[calls:]:
         if _post_merge_call(args):

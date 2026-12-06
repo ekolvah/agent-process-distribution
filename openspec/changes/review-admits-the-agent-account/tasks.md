@@ -8,9 +8,9 @@
 
 ## 2. RED
 
-- [ ] 2.1 In `tests/publisher/test_reusable_workflows.py` extend `test_agent_review_reviews_every_head_and_enforces_threads`: the `Claude review` step's `with.allowed_bots` equals `${{ vars.AGENT_BOT }}`, and no workflow under `.github/workflows/` passes `allowed_bots: '*'`
-- [ ] 2.2 In `tests/publisher/test_init_post_merge.py` insert `agent-variable` after `agent-project` in `POST_MERGE`. Make `_done_states` set `sandbox.github.variables["AGENT_BOT"] = AGENT`. In `tests/publisher/init_reads.py` `_gh_kind`, map `("variable", "set")` to `"variable"` and add `variable` to its docstring's list of write kinds. In `test_post_merge_steps_are_written` add `"variable"` to the expected `_non_reads` and assert `github.variables["AGENT_BOT"] == AGENT`. Add `["variable", "set"]` to `commands` in `_post_merge_call`, so the person-env assertion covers the new write. `test_post_merge_waits_for_the_merge` and `test_post_merge_upgrade_done_is_unchanged` then cover the new label through `POST_MERGE`
-- [ ] 2.3 Run `agent-process check_red` on the tests of 2.1–2.2, verify each fails for the missing `allowed_bots` and the missing `agent-variable` step, and commit RED with the group 2 ticks
+- [x] 2.1 In `tests/publisher/test_reusable_workflows.py` extend `test_agent_review_reviews_every_head_and_enforces_threads`: the `Claude review` step's `with.allowed_bots` equals `${{ vars.AGENT_BOT }}`, and no workflow under `.github/workflows/` passes `allowed_bots: '*'`
+- [x] 2.2 In `tests/publisher/test_init_post_merge.py` insert `agent-variable` after `agent-project` in `POST_MERGE`. Make `_done_states` set `sandbox.github.variables["AGENT_BOT"] = AGENT`. In `tests/publisher/init_reads.py` `_gh_kind`, map `("variable", "set")` to `"variable"` and add `variable` to its docstring's list of write kinds. In `test_post_merge_steps_are_written` add `"variable"` to the expected `_non_reads` and assert `github.variables["AGENT_BOT"] == AGENT`. Add `["variable", "set"]` to `commands` in `_post_merge_call`, so the person-env assertion covers the new write. `test_post_merge_waits_for_the_merge` and `test_post_merge_upgrade_done_is_unchanged` then cover the new label through `POST_MERGE`
+- [x] 2.3 Run `agent-process check_red` on the tests of 2.1–2.2, verify each fails for the missing `allowed_bots` and the missing `agent-variable` step, and commit RED with the group 2 ticks
 
 ## 3. Implementation
 
