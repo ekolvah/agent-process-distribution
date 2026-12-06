@@ -1,7 +1,7 @@
 """The post-merge steps of `init.py` (design D1-D6 of init-runs-post-merge-steps); not a
 command. Once the installation PR reads `MERGED`, a confirmed run writes `protection`, then,
-with an agent account, `agent-collaborator`, `agent-project`, `approval-ruleset` and
-`auto-merge`; before the merge each `planned` one reads `after-merge`. The person's
+with an agent account, `agent-collaborator`, `agent-project`, `agent-variable`,
+`approval-ruleset` and `auto-merge`; before the merge each `planned` one reads `after-merge`. The person's
 calls run without `GH_TOKEN` and `GITHUB_TOKEN`; the agent's token goes only into the
 `GH_TOKEN` of its own calls, never into a line or a file. The
 agent account is the one github.com login of `gh auth status` that is not active, or the one
@@ -144,6 +144,7 @@ def steps(
         classifiers += [
             ("agent-collaborator", _collaborator),
             ("agent-project", _project),
+            ("agent-variable", _variable),
             ("approval-ruleset", _approval),
             ("auto-merge", _auto_merge),
         ]
@@ -333,6 +334,21 @@ def _project(run: _Run) -> Step:
         return True
 
     return Step("agent-project", "planned", f"{login} gets the WRITER role on {where}", apply)
+
+
+def _variable(run: _Run) -> Step:
+    """`AGENT_BOT` names the agent's login, the one bot `agent-review` admits."""
+    repo, login = run.t.repo, run.login
+    if manual._names(run.t, "variable").get("AGENT_BOT") == login:
+        return Step("agent-variable", "unchanged", f"AGENT_BOT is {login} on {repo}")
+
+    def apply() -> bool:
+        run.gh(["gh", "variable", "set", "AGENT_BOT", "--body", login, "--repo", repo])
+        if manual._names(run.t, "variable").get("AGENT_BOT") != login:
+            raise InstallError(f"agent-variable: AGENT_BOT does not read {login} on {repo}")
+        return True
+
+    return Step("agent-variable", "planned", f"set AGENT_BOT to {login} on {repo}", apply)
 
 
 def _approval(run: _Run) -> Step:
