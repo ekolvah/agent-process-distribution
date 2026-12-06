@@ -255,3 +255,30 @@ def develops(gh: Gh) -> list[list[str]]:
 
 def creates(gh: Gh) -> list[list[str]]:
     return [c for c in gh.calls if c[:3] == ["gh", "issue", "create"]]
+
+
+BOARD_TOKEN = "ghp_sentinel_board_token"  # pragma: allowlist secret
+BOARD_FILE = "~/.claude/agent-process-board-token"
+
+
+def board_home(tmp_path: Path, monkeypatch: Any, *, token: str | None = BOARD_TOKEN) -> Path:
+    """A home whose board token file holds `token` (`None`: no file), as `HOME` and
+    `USERPROFILE`, beside a session's identity variables the board calls must drop."""
+    home = tmp_path / "home"
+    (home / ".claude").mkdir(parents=True)
+    if token is not None:
+        (home / ".claude" / "agent-process-board-token").write_text(f"{token}\n", encoding="utf-8")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setenv("GH_TOKEN", "ghs_session_token")
+    monkeypatch.setenv("GITHUB_TOKEN", "ghs_session_token")
+    monkeypatch.setenv("GH_CONFIG_DIR", str(tmp_path / "agent-gh"))
+    return home
+
+
+def board_call(cmd: list[str]) -> bool:
+    """A Project call: the linked Project, the issue's items or URL, fields and items."""
+    return cmd[:2] == ["gh", "project"] or cmd[:3] in (
+        ["gh", "repo", "view"],
+        ["gh", "issue", "view"],
+    )

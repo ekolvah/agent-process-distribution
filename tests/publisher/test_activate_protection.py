@@ -504,12 +504,15 @@ def test_approval_ruleset_body() -> None:
     }
 
 
-PROBE = "import os; print(os.environ.get('GH_TOKEN'), os.environ.get('GITHUB_TOKEN'))"
+PROBE = (
+    "import os; print(*(os.environ.get(v) for v in ('GH_TOKEN', 'GITHUB_TOKEN', 'GH_CONFIG_DIR')))"
+)
 
 
 def test_a_clone_with_the_agent_identity(monkeypatch: pytest.MonkeyPatch) -> None:
     """Scenario: A clone with the agent's identity."""
     monkeypatch.setenv("GH_TOKEN", "session-token")
     monkeypatch.setenv("GITHUB_TOKEN", "actions-token")
+    monkeypatch.setenv("GH_CONFIG_DIR", "agent-gh-session")
     person = load_script("activate_protection").main.__kwdefaults__["gh"]
-    assert person([sys.executable, "-c", PROBE]).split() == ["None", "None"]
+    assert person([sys.executable, "-c", PROBE]).split() == ["None", "None", "None"]

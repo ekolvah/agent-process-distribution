@@ -8,9 +8,21 @@ collection (``check_red`` counts a collection error as "not RED").
 
 from __future__ import annotations
 
+from pathlib import Path
+from typing import Any
+
 import pytest
 
-from tests.publisher.delivery_fakes import NO_AREA, PROJECT, Gh, load_script
+from tests.publisher.delivery_fakes import (
+    BOARD_FILE,
+    BOARD_TOKEN,
+    NO_AREA,
+    PROJECT,
+    Gh,
+    board_call,
+    board_home,
+    load_script,
+)
 
 
 def test_tracking_issue_created() -> None:
@@ -102,3 +114,53 @@ def test_several_linked_projects(capsys: pytest.CaptureFixture[str]) -> None:
         set_status.main(["7", "In Progress"], gh=gh)
     assert exc.value.code == 2
     assert gh.edits() == []
+
+
+def _recorder(fake: Gh) -> tuple[Any, list[dict[str, str] | None]]:
+    """A `run_gh` that records each call's environment and answers as `fake`."""
+    envs: list[dict[str, str] | None] = []
+
+    def run(cmd: list[str], env: dict[str, str] | None = None) -> str:
+        envs.append(env)
+        return fake(cmd)
+
+    return run, envs
+
+
+def test_board_calls_carry_the_board_token(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Scenario: Board token present — every board call runs with the board token as
+    `GH_TOKEN` alone, never the session's identity."""
+    set_status = load_script("set_status")
+    board = set_status.board_gh
+    board_home(tmp_path, monkeypatch)
+    fake = Gh()
+    run, envs = _recorder(fake)
+    monkeypatch.setattr(set_status, "run_gh", run)
+
+    set_status.main(["7", "In Progress", "--area", "Observability"], board=board)
+
+    assert len(fake.edits()) == 2
+    assert fake.calls and all(board_call(c) for c in fake.calls)
+    assert len(envs) == len(fake.calls)
+    for env in envs:
+        assert env is not None and env["GH_TOKEN"] == BOARD_TOKEN
+        assert "GITHUB_TOKEN" not in env and "GH_CONFIG_DIR" not in env
+
+
+def test_missing_board_token_writes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Scenario: Board token missing — exit 1 naming the file, no `gh` call."""
+    set_status = load_script("set_status")
+    board = set_status.board_gh
+    board_home(tmp_path, monkeypatch, token=None)
+    fake = Gh()
+    run, envs = _recorder(fake)
+    monkeypatch.setattr(set_status, "run_gh", run)
+
+    with pytest.raises(SystemExit) as exc:
+        set_status.main(["7", "In Progress"], board=board)
+
+    assert exc.value.code == 1
+    assert envs == [] and fake.calls == []
+    assert BOARD_FILE in capsys.readouterr().err

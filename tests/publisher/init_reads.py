@@ -55,6 +55,7 @@ def _gh_kind(args: list[str]) -> str:
         ["pr", "view"],
         ["secret", "list"],
         ["variable", "list"],
+        ["project", "field-list"],
         ["auth", "status"],
         ["auth", "token"],
     )

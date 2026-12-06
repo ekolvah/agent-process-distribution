@@ -25,6 +25,7 @@ from tests.publisher.init_harness import (
     line,
     load_init,
     no_token,
+    person_only,
     transitions,
 )
 
@@ -69,9 +70,15 @@ def test_setup_planned_from_mcp_config(sandbox: Sandbox, capfd: pytest.CaptureFi
 
 @pytest.mark.parametrize("form", ["inline", "file"])
 def test_setup_performed(
-    sandbox: Sandbox, capfd: pytest.CaptureFixture[str], tmp_path: Path, form: str
+    sandbox: Sandbox,
+    capfd: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    form: str,
 ) -> None:
-    """Scenario: Setup performed."""
+    """Scenarios: Setup performed; A clone with the agent's identity."""
+    monkeypatch.setenv("GH_TOKEN", "session-token")
+    monkeypatch.setenv("GH_CONFIG_DIR", str(tmp_path / "agent-gh"))
     if form == "inline":
         grafana_config(sandbox.home, token=TOKEN)
     else:
@@ -94,6 +101,7 @@ def test_setup_performed(
     assert f"{GRAFANA}/d/new/per-task-delivery" in out
     assert _rows(out) == [], out
     no_token(runner, TOKEN, out, err)
+    person_only(sandbox.github)
 
 
 def test_setup_observed(sandbox: Sandbox, capfd: pytest.CaptureFixture[str]) -> None:
