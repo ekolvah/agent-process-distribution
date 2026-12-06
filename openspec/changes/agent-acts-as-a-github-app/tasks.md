@@ -24,8 +24,8 @@
 
 ## 4. Docs
 
-- [ ] 4.1 Write `.agent-process/docs/adr/0050-the-agent-acts-as-a-github-app.md` (design D1, carrying D2 and D4–D7 of ADR 0040, its Confirmation naming the tests of the map) and set ADR 0040's status to `superseded by ADR-0050`
-- [ ] 4.2 In `skills/agent-process/SKILL.md` rewrite Prepare per design D8, steps 2, 4 and 5 without `--agent` and `agent-process.bot`, and the plugin paragraph per D4; in `README.md` replace the bot account with the App; verify `python -m pytest tests/publisher/test_planning_workflow.py -q`, then commit group 4 with its ticks
+- [x] 4.1 Write `.agent-process/docs/adr/0050-the-agent-acts-as-a-github-app.md` (design D1, carrying D2 and D4–D7 of ADR 0040, its Confirmation naming the tests of the map) and set ADR 0040's status to `superseded by ADR-0050`
+- [x] 4.2 In `skills/agent-process/SKILL.md` rewrite Prepare per design D8, steps 2, 4 and 5 without `--agent` and `agent-process.bot`, and the plugin paragraph per D4; in `README.md` replace the bot account with the App; verify `python -m pytest tests/publisher/test_planning_workflow.py -q`, then commit group 4 with its ticks
 
 ## 5. Verify
 

@@ -158,10 +158,17 @@ resume from `gh pr view <change>` — open the PR when there is none — not Ope
 
 Prepare: in one sitting before the first `init`, the person does what only they can do:
 
-- Create a bot GitHub account for the agent and run `gh auth login -s project,workflow` as the
-  bot, then as themselves, or `gh auth switch --user <person>` when already logged in;
-  `gh auth status` shows the person active. Even the dry-run reads the repository's Projects
-  (`project`), and the installation push carries `.github/workflows/*` (`workflow`).
+- Run `gh auth login -s project,workflow` as themselves: even the dry-run reads the
+  repository's Projects (`project`), and the installation push carries `.github/workflows/*`
+  (`workflow`).
+- Once: create a GitHub App for the agent, with no webhook and the repository permissions
+  Contents, Pull requests, Issues, Workflows and Actions read and write, Checks, Commit statuses
+  and Metadata read; save its private key to `~/.claude/agent-process-app.pem` and run
+  `git config --global agent-process.app-id <App ID>`. Per consumer: install the App on the
+  repository.
+- Once per machine, the board token: a classic PAT with the scopes `project`, `read:org` and
+  `read:discussion`, saved to `~/.claude/agent-process-board-token`; the agent's Project writes
+  carry it, since an App cannot write a user-owned Project.
 - Once per machine: run `claude setup-token` in their own terminal and save the printed token
   to `~/.claude/agent-process-review-token`, which keeps it out of the chat; `init` sets the
   repository's `CLAUDE_CODE_OAUTH_TOKEN` from it.
@@ -184,10 +191,8 @@ Then run from the consumer's root:
    whole output. Pick the repository's areas from its content, as for an issue's area, and
    pass one `--area <name>` per area to both runs. A
    `conflict` line names a path or Project the installer does not own: the person resolves
-   it, then the dry-run runs again. On `conflict agent` pass the bot's login as
-   `--agent <login>` to both runs. When it prints the `manual agent-identity` row, show
-   the per-machine commands of step 5 with it: they run without asking once the installation
-   PR has merged.
+   it, then the dry-run runs again. When it prints a `manual agent-identity` or
+   `manual agent-board` row, show the person its fix, a step of Prepare.
 3. When the dry-run prints the `review-secret` row, have the person save Prepare's token
    file and run the dry-run again before `--confirm`, so the first pushed head's
    `agent-review` runs with the secret.
@@ -205,7 +210,7 @@ Then run from the consumer's root:
    the `project-*` rows in the Project's UI, the `task-readings` row, printed only when `init`
    could not set it up from the machine's `grafana` MCP server and naming why, and the
    `pre-push` row, printed only when `init` could not install the hook in this clone and naming
-   why; the `agent-identity` row is left to the next step.
+   why; the `agent-identity` and `agent-board` rows are left to the next step.
    In another clone, each Claude session start reports the missing pre-push hook until its
    person runs the two commands it names. Then run `agent-process wait_for_pr <PR>`. On exit 3
    rerun once; fix a failing `agent-process / quality` by a commit on the PR and wait again;
@@ -217,17 +222,12 @@ Then run from the consumer's root:
    step 5 in the same session without asking; on another state show the person the state
    and stop.
 5. Run `agent-process init --confirm` with the same arguments: it writes the `after-merge`
-   steps — the ruleset requiring the checks observed on the merged PR, the bot as a
-   collaborator and Project writer, `AGENT_BOT`, the approval ruleset and auto-merge — and
-   prints each `written`; a `conflict` line is shown to the person. Then run
-   `gh auth setup-git` once per machine. When that run printed the `manual agent-identity`
-   row, run as the person and without asking, unless `git config --global agent-process.bot` prints a login,
-   `git config --global agent-process.bot <bot>`, `<bot>` being the agent account `init`
-   used: the github.com login `gh auth status` does not show active, or `--agent`'s.
-   Interrupt the person only for a failed command, shown with its output and the line to run
-   in their own terminal. Once `agent-process init --dry-run` prints no `manual
-   agent-identity` row, ask the person to restart Claude Code, so the agent's PRs are the
-   bot's and the person's approval merges them.
+   steps — the ruleset requiring the checks observed on the merged PR, `AGENT_BOT` set to the
+   App's slug, the approval ruleset and auto-merge — and prints each `written`; a `conflict`
+   line is shown to the person. Then run `gh auth setup-git` once per machine. When that run
+   printed a `manual agent-identity` or `manual agent-board` row, show the person the row's
+   fix, and once `agent-process init --dry-run` prints neither, ask them to restart Claude
+   Code, so the agent's PRs are the App's and the person's approval merges them.
 
    Until then each session start prints `agent-process agent identity not set`.
 
@@ -243,9 +243,13 @@ start it installs its own Python dependencies, once per machine and pin set; a f
 `agent-process plugin environment not installed` with the cause, and, in a repository whose
 `openspec/config.yaml` records another release than the plugin's, `agent-process release drift`
 with both releases and the fix, `/agent-process:init` for a repository behind. In a repository
-with the block it exports as `GH_TOKEN` the token `gh` holds for `git config agent-process.bot`
-when that token can write there, and otherwise prints `agent-process agent identity not set`
-with the reason and the fix. Install's
+with the block it mints a token of the App of `git config agent-process.app-id` for the
+repository, logs it in to a `gh` configuration directory of the session, and exports that
+directory as `GH_CONFIG_DIR` with `GH_TOKEN` and `GITHUB_TOKEN` unset; a hook before each
+`Bash` call re-mints it 35 minutes before it expires, saying so when it cannot, and a hook at
+session end removes the directory. Without an
+installation that can write there, it prints `agent-process agent identity not set` with the
+reason and the fix. Install's
 `.claude/rules/agent-process.md` puts the goal function and the Claude harness into every
 session of the repository, compaction included. The plugin's read-budget
 hook denies an over-budget whole-file `Read`, naming the cheaper call; a `permissions.deny`
