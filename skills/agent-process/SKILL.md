@@ -218,10 +218,10 @@ Then run from the consumer's root:
    and stop.
 5. Run `agent-process init --confirm` with the same arguments: it writes the `after-merge`
    steps — the ruleset requiring the checks observed on the merged PR, the bot as a
-   collaborator and Project writer, `AGENT_BOT`, the approval ruleset and auto-merge — and prints each
-   `written`; a `conflict` line is shown to the person. Then run `gh auth setup-git` once per
-   machine. When that run printed the `manual agent-identity` row, run as the person and
-   without asking, unless `git config --global agent-process.bot` prints a login,
+   collaborator and Project writer, `AGENT_BOT`, the approval ruleset and auto-merge — and
+   prints each `written`; a `conflict` line is shown to the person. Then run
+   `gh auth setup-git` once per machine. When that run printed the `manual agent-identity`
+   row, run as the person and without asking, unless `git config --global agent-process.bot` prints a login,
    `git config --global agent-process.bot <bot>`, `<bot>` being the agent account `init`
    used: the github.com login `gh auth status` does not show active, or `--agent`'s.
    Interrupt the person only for a failed command, shown with its output and the line to run
