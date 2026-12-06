@@ -16,7 +16,7 @@
 
 - [x] 3.1 In `.github/workflows/reusable-agent-review.yml` add `allowed_bots: ${{ vars.AGENT_BOT }}` to the `Claude review` step's `with` (design D1); verify `python -m pytest tests/publisher/test_reusable_workflows.py -q` is green
 - [x] 3.2 In `skills/agent-process/scripts/post_merge.py` add `_variable(run)` per design D2 and list it as `("agent-variable", _variable)` after `("agent-project", _project)`; update the module docstring's list; verify `python -m pytest tests/publisher/test_init_post_merge.py tests/publisher/test_init_remote.py -q` is green, then commit 3.1–3.2 with their ticks
-- [ ] 3.3 In `skills/agent-process/SKILL.md` Install step 5, add `AGENT_BOT` to the list of `after-merge` steps it writes. In `.agent-process/docs/adr/0040-the-agent-runs-under-its-own-identity.md` Consequences, add that a hidden agent account passes `agent-review` only through `AGENT_BOT`, and that the GitHub App of #532 is the fix for the account itself. Verify `python -m pytest tests/publisher/test_planning_workflow.py -q` is green, then commit 3.3 with its tick
+- [x] 3.3 In `skills/agent-process/SKILL.md` Install step 5, add `AGENT_BOT` to the list of `after-merge` steps it writes. In `.agent-process/docs/adr/0040-the-agent-runs-under-its-own-identity.md` Consequences, add that a hidden agent account passes `agent-review` only through `AGENT_BOT`, and that the GitHub App of #532 is the fix for the account itself. Verify `python -m pytest tests/publisher/test_planning_workflow.py -q` is green, then commit 3.3 with its tick
 
 ## 4. Verify
 
