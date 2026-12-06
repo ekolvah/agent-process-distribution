@@ -224,3 +224,11 @@ policy and SHALL label a diff's breach of each of §I–VI `P0` or `P1`.
 #### Scenario: Each principle has a severity
 - **WHEN** the review contract is read
 - **THEN** its policy source names `trusted/skills/agent-process/always-on.md` and no `principles.md`, and its `P0`/`P1` class names a breach of each of §I–VI
+
+### Requirement: The review admits the agent account
+The review job SHALL pass the Claude Code action `allowed_bots` set to the caller repository's
+variable `AGENT_BOT`, and to no other value.
+
+#### Scenario: Agent account's PR
+- **WHEN** the review job's Claude Code step is read from `reusable-agent-review.yml`
+- **THEN** its `allowed_bots` is `${{ vars.AGENT_BOT }}`, so an unset variable admits no bot, and no workflow passes `*`

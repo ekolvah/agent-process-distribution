@@ -26,7 +26,7 @@
 
 ## 5. Deliver
 
-- [ ] 5.1 Run `agent-process archive_change review-admits-the-agent-account`, then `gh pr create --title "fix: review-admits-the-agent-account" --body-file <report>`. The report names the tracking issue as a plain reference and carries the scenario-to-test map and design D3's bootstrap. It also names the principles the change interacts with: goal 1, goal 3 and §VII. Then ask the person to push one empty commit to the PR head (design D3), for example `git commit --allow-empty -m "chore: run agent-review as the person"` followed by `git push`. This step must not run from the agent's identity
+- [x] 5.1 Run `agent-process archive_change review-admits-the-agent-account`, then `gh pr create --title "fix: review-admits-the-agent-account" --body-file <report>`. The report names the tracking issue as a plain reference and carries the scenario-to-test map and design D3's bootstrap. It also names the principles the change interacts with: goal 1, goal 3 and §VII. Then ask the person to push one empty commit to the PR head (design D3), for example `git commit --allow-empty -m "chore: run agent-review as the person"` followed by `git push`. This step must not run from the agent's identity
 - [ ] 5.2 Run `gh pr merge <PR> --auto --squash`, then `agent-process wait_for_pr <PR>`, and handle review threads per the delivery procedure. A "non-human actor" refusal of `agent-review` on an agent head is expected: after every agent push (a review fix included) ask the person for another empty commit on top (design D3)
 - [ ] 5.3 Read the PR's `agent-review` run log on the person's last push and confirm it passed. Once the PR merges, confirm that the next bot PR's `agent-review` logs `Actor ekolvah-agent is in allowed_bots list`
 
