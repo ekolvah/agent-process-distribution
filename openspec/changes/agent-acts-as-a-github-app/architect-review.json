@@ -1,0 +1,41 @@
+{
+  "verdict": "approve",
+  "round": 4,
+  "reviewer": "architect-reviewer",
+  "reasoning": "All three round-3 findings are resolved: /clear is observed and cited in D4, the 35-minute margin covers wait_for_pr's 30-minute call, and the secret and variable writes are asserted by the two 1.4 tests. No new defect blocks the plan. Two precision edits are noted under map and catcher and are not blocking.",
+  "classes": {
+    "simpler": {
+      "evidence": "Unchanged from round 3. GH_TOKEN in CLAUDE_ENV_FILE expires after an hour (#532). A credential helper alone does not serve gh. A background refresher is unobserved. D5 keeps two read-only PAT scopes instead of a raw-GraphQL rewrite (§VII). pre-bash is one Python entry in navigation_policy's form, with no shell pre-check. No simpler design meets 'Token near expiry', 'Session ends' and 'Board token present'.",
+      "result": "ok"
+    },
+    "map": {
+      "evidence": "Round-3 finding resolved. 1.4 sets GH_TOKEN and GH_CONFIG_DIR in test_init_review_secret.py::test_secret_set_from_token_file (:32) and test_init_readings.py::test_setup_performed (:71). Both tests exist, and both run a confirmed install that makes the `gh secret set` and `gh variable set GRAFANA_URL` writes. The init_harness gh double logs each call with its env (init_harness.py:277-282), so the absence of the identity variables can be asserted. Both tests are in the 'A clone with the agent's identity' row and in 3.2's verify. All 22 delta scenarios (20 distribution, 2 state) have map rows naming tests. Non-blocking: proposal Impact's Tests list omits test_init_review_secret.py and test_init_readings.py, which 1.4 edits. It also leaves open where the readings_setup secret and variable steps get person_env(), in init.py or readings_setup.py (3.2). Add whichever files the implementation touches.",
+      "result": "ok"
+    },
+    "red": {
+      "evidence": "Group 1 holds 1.1-1.6. 1.1 now parametrizes the refresh tests at the 35-minute boundary. 1.6 asserts that the SessionStart entry has no matcher. 1.7 runs check_red and commits RED with its ticks, right after 0.1's plan commit.",
+      "result": "ok"
+    },
+    "platform": {
+      "evidence": "Round-3 finding resolved. D4 cites #532 issuecomment-7463596944 (Live check D). Claude Code 2.1.330 runs /clear with a new session_id and SessionStart source `clear`. Exports made before /clear are gone in later Bash calls, and the result was the same in two runs. hooks/hooks.json's SessionStart entry has no matcher, so the new start re-exports the new directory. Caveat: the check ran headless (stream-json), not in the interactive TUI. The env-file mechanism is shared, and a divergence would show up as gh reporting no login on every call, which is not silent. So this is accepted. Other platform claims are as in round 3: they are observed on #532 or cited from documentation (installation-token refusal on user Projects, Bot not a ProjectV2Actor, the openssl JWT mint, login --with-token in GH_CONFIG_DIR, CLAUDE_ENV_FILE read once, allowed_bots with the slug, gh issue develop as an installation, gh project's extra scopes, PAT reads without `repo`).",
+      "result": "ok"
+    },
+    "replaced": {
+      "evidence": "Round-3 finding resolved. refresh-after is expiry minus 35 minutes (D4, proposal line 36, spec 'Token near expiry' and 'Token fresh', 1.1). A call therefore starts with more than wait_for_pr's 30-minute default (wait_for_pr.py:33,168). The Risks line now states the true bound: a single command running over 35 minutes is accepted. D9's `login --dir` re-mints on the same refresh-after before each delivery command. The other losses are as in round 3: the collaborator and Project proofs are replaced by the installation read and agent-board, the secret and variable calls run as the person (D6), and Actions write covers `gh run rerun` (D8).",
+      "result": "ok"
+    },
+    "catcher": {
+      "evidence": "Traced as in round 3: manual agent-identity and agent-board run on every init run. board_token() exits 1 in start_change and finish_propose before any write. test_a_clone_with_the_agent_identity runs on every head. The PreToolUse marker is reached on a failed mint. A directory left by SessionEnd's short timeout is pruned after seven days. After /clear, the old directory that `end` removes is named by no later call (observation D). Non-blocking: in the Dropped guards table, the row 'Bot's secret and variable reads in init' names only test_post_merge_steps_are_written, which covers the list reads. The writes' catchers, the two 1.4 tests, are not named there. Widen the row to 'reads and writes' and name them.",
+      "result": "ok"
+    },
+    "length": {
+      "evidence": "Round 4 changes no rule's length; '15' became '35' in the refresh requirement and its two scenarios. 'Install's admin steps run as the person', about 62 words: its secret- and variable-write clause (about 8 words), unasserted in round 3, is now asserted by the 1.4 tests. 'Install reports a pending agent identity', about 65 words, is asserted by the parametrized reasons and test_agent_identity_holds. 'A Claude session start takes the agent's token', about 115 words: about 95 are asserted. 'A Claude session refreshes the agent's token', 66 words plus its four scenarios: all are asserted by the 1.1/1.2 tests. 'Install reports a missing board token', about 70 words, is asserted by the three agent-board tests. 'Credentials stay out of output', 30 words, is asserted per program. The state requirement 'Board calls carry the person's board token', about 65 words, is asserted by the 1.5 tests.",
+      "result": "ok"
+    },
+    "bespoke": {
+      "evidence": "As in round 3. '## Standard approach' cites GitHub's JWT, installation-token and repository-installation pages, actions/create-github-app-token, Link-/gh-token, gh auth login and GH_CONFIG_DIR, the hooks reference, the classic PAT scopes and the workflow-trigger page. D3 says why each does not fit: Actions-only, a new dependency, no App login in gh. app_token.py is D3's decision. pre-bash reuses navigation_policy's hook form, and `end` uses the documented SessionEnd event. board_token() reuses manual._token_file. agent-board reuses post_merge.PROJECT_READ and set_status's field-list. bin/agent-process takes no lock, so D4's lock is the only one a refresh waits on.",
+      "result": "ok"
+    }
+  },
+  "scenario_coverage": []
+}
