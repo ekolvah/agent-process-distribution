@@ -46,8 +46,8 @@ def _post_merge_write(args: list[str]) -> str | None:
 
 def _gh_kind(args: list[str]) -> str:
     """`read`, `copy`, `link`, `issue`, `pr`, `areas`, or a post-merge write: `ruleset`,
-    `collaborator`, `accept`, `project-role`, `auto-merge`, `pr-edit`; any other `gh`
-    command fails the test."""
+    `collaborator`, `accept`, `project-role`, `variable`, `auto-merge`, `pr-edit`; any other
+    `gh` command fails the test."""
     reads = (
         ["repo", "view"],
         ["issue", "list"],
@@ -75,6 +75,7 @@ def _gh_kind(args: list[str]) -> str:
         ("pr", "create"): "pr",
         ("pr", "edit"): "pr-edit",
         ("repo", "edit"): "auto-merge",
+        ("variable", "set"): "variable",
     }
     if tuple(args[:2]) in kinds:
         return kinds[args[0], args[1]]

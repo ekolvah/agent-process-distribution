@@ -101,6 +101,10 @@ standard gate, which GitHub's own coding agent relies on.
   such as Dependabot's, wait for the person's approval.
 * Bad, because each session leaves the bot's token in plaintext in Claude Code's session-env
   directory, `~/.claude/session-env/<session>/`, kept after the session.
+* Bad, because GitHub can hide the bot's account: its users API then answers 404, and
+  `claude-code-action` takes the bot for an App. A hidden account passes `agent-review` only
+  through the repository variable `AGENT_BOT` that names it; the GitHub App of #532 is the fix
+  for the account itself.
 
 ### Deletion condition
 

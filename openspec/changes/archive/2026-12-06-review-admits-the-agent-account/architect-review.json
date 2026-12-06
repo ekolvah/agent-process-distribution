@@ -1,0 +1,41 @@
+{
+  "verdict": "approve",
+  "round": 2,
+  "reviewer": "architect-reviewer",
+  "reasoning": "All three round-1 findings are closed and check out against the code. The vars and actor behaviour now cite GitHub's reference pages, D2 writes through the person's _Gh and the test asserts that, and D3 with tasks 5.1-5.3 covers every agent head before the merge. A fresh review of the whole change finds nothing new.",
+  "classes": {
+    "simpler": {
+      "evidence": "D1 uses the action's own `allowed_bots` input. The design rejects a literal (shared workflow), a caller input (would touch every caller and break test_source_review_caller_passes_only_the_secret) and '*' (would admit every bot). Setting AGENT_BOT by hand in each consumer would be simpler than D2, but 'Scripts over instructions' rules out a must-not-forget step. D2 reuses the post-merge run, where `run.login` is already known. The App migration stays in #532.",
+      "result": "ok"
+    },
+    "map": {
+      "evidence": "tasks.md map, every delta scenario named. distribution: Before the merge -> test_post_merge_waits_for_the_merge (POST_MERGE gains the label; the dry-run's _non_reads stays [] because `variable list` is a read in _gh_kind). Upgrade with the steps done -> test_post_merge_upgrade_done_is_unchanged (_done_states sets variables['AGENT_BOT']). After the merge -> test_post_merge_steps_are_written (written order, AGENT_BOT == AGENT, rerun unchanged). Quality not observed -> unchanged test. review-and-merge: Agent account's PR -> test_agent_review_reviews_every_head_and_enforces_threads (test_reusable_workflows.py:491, Claude step asserted at :543).",
+      "result": "ok"
+    },
+    "red": {
+      "evidence": "The RED group is group 2, not group 1 as SKILL.md#tasks orders it. Group 1 is the person's step 1.1, which makes no commit, so the RED commit still sits on the plan commit and comes before any code (§I holds). No script reads group numbers. Each RED test fails for the stated reason. 2.1: `claude['with']['allowed_bots']` raises KeyError because reusable-agent-review.yml:98-113 has no such key, a test failure rather than a collection error. 2.2: post_merge.steps (post_merge.py:144-149) has no agent-variable, so the label lists, _done_states and the written assertions fail.",
+      "result": "ok"
+    },
+    "platform": {
+      "evidence": "Observed beside the design: users API 404 and collaborator permission `write` (proposal Why). The actor.ts and permissions.ts behaviour was read at commit d305b0f, and action.yml's documented empty default admits no bot. The cited variables reference covers caller-repository `vars` in reusable workflows, and the same page also says an unset variable reads as an empty string. The contexts reference covers `github.actor` on reruns, which D3 relies on: a person's push passes and a rerun does not. The rerun that resolve_review_thread triggers is of the person's head, so it keeps the person as actor. The live approval ruleset and approval_ruleset.json:18 read require_last_push_approval false.",
+      "result": "ok"
+    },
+    "replaced": {
+      "evidence": "D1 narrows the action's human-actor guard to the one login AGENT_BOT names. permissions.ts still checks write permission for that login, and '*' is tested out. D2 now writes through `run.gh`, the `_Gh(pt)` built at post_merge.py:137. `pt.gh` (post_merge.py:124-126) replaces a None env with person_env(), so the write runs without GH_TOKEN/GITHUB_TOKEN, as `_auto_merge` (post_merge.py:360) does. The read `manual._names(run.t, 'variable')` (manual.py:481) also runs on `pt`. The ambient-token `t.gh_write` path of readings_setup.gh_step is dropped. Task 2.2 adds ['variable','set'] to `_post_merge_call` (test_init_post_merge.py:113), so the env-not-None assertion at :216-217 covers the new write. FakeGitHub._set (init_harness.py:354-361) already accepts `variable set NAME --body V --repo R`.",
+      "result": "ok"
+    },
+    "catcher": {
+      "evidence": "test_reusable_workflows checks on every head that allowed_bots stays set and is never '*'. The post-merge tests catch the label, its order, its value and the person-env write. D3, 5.1 and 5.2 name the expected 'non-human actor' refusal on every agent head before the merge and the person's empty commit as the remedy, so wait_for_pr's red check is not diagnosed afresh. 5.3 reads the run on the person's last push after 5.1/5.2; it sits after the archive and leaves no tick. If the fix fails after merge, the next bot PR's agent-review shows the same refusal, so the failure stays visible.",
+      "result": "ok"
+    },
+    "length": {
+      "evidence": "distribution requirement adds about 17 words ('`agent-variable`, the repository variable `AGENT_BOT` set to the agent's login, `unchanged` when it reads that login'), all asserted: label order, written value, unchanged when done. The scenario edits ('six' twice, 'AGENT_BOT reads the agent's login', 5 words) are asserted. The diff against openspec/specs/distribution/spec.md touches only these clauses. The review-and-merge requirement has 21 words and its scenario THEN 20; the value equality and the absence of '*' are asserted. 'an unset variable admits no bot' is the cited platform default. The SKILL.md Install step 5 and ADR 0040 Consequences edits are docs with no assertion.",
+      "result": "ok"
+    },
+    "bespoke": {
+      "evidence": "`## Standard approach` cites the action's own allowed_bots input and source, GitHub's repository variables (caller-repository semantics quoted) and the github.actor context. These are the standard tools for the problem, and D1 follows them. The one added step, agent-variable (D2), closes the observed refusal for consumers with the standard `gh variable set`/`gh variable list`, inside the existing post-merge transition pattern. No new script or check is added.",
+      "result": "ok"
+    }
+  },
+  "scenario_coverage": []
+}
