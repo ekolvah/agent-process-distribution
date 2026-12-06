@@ -8,31 +8,25 @@ from __future__ import annotations
 
 import json
 import sys
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
 import activate_protection
 import manual
-from set_status import person_env
 from steps import InstallError, Step
 
 # The repository variable naming the one bot `agent-review` admits: the App's slug.
 AGENT_BOT = "AGENT_BOT"
 APPROVAL = Path(__file__).resolve().parent.parent / "templates" / "approval_ruleset.json"
-# Whether a token can update the linked Project (the `agent-board` row).
-PROJECT_READ = (
-    "repositoryOwner(login:$owner){... on ProjectV2Owner{"
-    "projectV2(number:$number){viewerCanUpdate}}}"
-)
 
 
 class _Gh:
     """`activate_protection`'s `Gh` over `manual.Target.gh`: a failed call raises, and a REST
     read is served once until the next `-X` write."""
 
-    def __init__(self, t: manual.Target, env: dict[str, str] | None = None) -> None:
-        self.t, self.env, self.reads = t, env, dict[tuple[str, ...], str]()
+    def __init__(self, t: manual.Target) -> None:
+        self.t, self.reads = t, dict[tuple[str, ...], str]()
 
     def __call__(self, cmd: list[str]) -> str:
         key, read = tuple(cmd), cmd[1] == "api" and cmd[2] != "graphql" and "-X" not in cmd
@@ -40,7 +34,7 @@ class _Gh:
             return self.reads[key]
         if "-X" in cmd:
             self.reads.clear()
-        done = self.t.gh(*cmd[1:], env=self.env)
+        done = self.t.gh(*cmd[1:])
         if done.returncode != 0 or done.stdout is None:
             shown = " ".join(arg for arg in cmd if not arg.startswith("query="))
             raise RuntimeError(f"`{shown}` failed (rc={done.returncode}): {done.stderr}")
@@ -61,17 +55,14 @@ class _Run:
 def steps(t: manual.Target, branch: str) -> list[Step]:
     """The post-merge steps in order; the App's among them only while its installation on
     the repository holds (the `agent-identity` row names why not)."""
-    pt = replace(
-        t, gh=lambda *args, env=None: t.gh(*args, env=env if env is not None else person_env())
-    )
     try:
-        pr = _merged(pt, branch)
+        pr = _merged(t, branch)
     except manual.Unreadable as exc:
         raise InstallError(f"the merged installation PR: {exc}") from None
-    run = _Run(pt, _Gh(pt), pr, manual._kept(lambda: _repository(pt)))
+    run = _Run(t, _Gh(t), pr, manual._kept(lambda: _repository(t)))
     classifiers: list[tuple[str, Callable[[_Run], Step]]] = [("protection", _protection)]
     try:
-        run.slug = manual.installation(pt).slug
+        run.slug = manual.installation(t).slug
     except (manual.NoAgentToken, manual.Unreadable):
         pass  # the `agent-identity` row prints the reason
     else:

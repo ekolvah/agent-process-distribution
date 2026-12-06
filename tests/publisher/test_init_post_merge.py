@@ -226,7 +226,7 @@ def _person_call(args: list[str]) -> bool:
     """A post-merge, Project, secret or variable call: the person's, not the session's."""
     text = " ".join(args)
     commands = (["pr", "view"], ["repo", "edit"])
-    owned = args[0] in {"auth", "project", "secret", "variable"} or args[:2] in commands
+    owned = args[0] in {"project", "secret", "variable"} or args[:2] in commands
     return owned or any(word in text for word in PERSON_CALLS)
 
 

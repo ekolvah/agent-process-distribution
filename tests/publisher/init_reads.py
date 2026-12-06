@@ -29,8 +29,6 @@ AREA_WRITES = (
 
 POST_MERGE_WRITES = {
     "rulesets": "ruleset",
-    "collaborators/": "collaborator",
-    "user/repository_invitations/": "accept",
 }
 
 
@@ -39,14 +37,12 @@ def _post_merge_write(args: list[str]) -> str | None:
         endpoint = args[args.index("-X") + 2]
         (kind,) = [kind for part, kind in POST_MERGE_WRITES.items() if part in endpoint]
         return kind
-    if args[:2] == ["api", "graphql"] and "updateProjectV2Collaborators" in args[-1]:
-        return "project-role"
     return None
 
 
 def _gh_kind(args: list[str]) -> str:
     """`read`, `copy`, `link`, `issue`, `pr`, `areas`, or a post-merge write: `ruleset`,
-    `collaborator`, `accept`, `project-role`, `variable`, `auto-merge`, `pr-edit`; any other
+    `variable`, `auto-merge`, `pr-edit`; any other
     `gh` command fails the test."""
     reads = (
         ["repo", "view"],
@@ -56,8 +52,6 @@ def _gh_kind(args: list[str]) -> str:
         ["secret", "list"],
         ["variable", "list"],
         ["project", "field-list"],
-        ["auth", "status"],
-        ["auth", "token"],
     )
     if args[:2] in reads:
         return "read"

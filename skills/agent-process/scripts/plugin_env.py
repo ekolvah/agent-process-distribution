@@ -205,12 +205,11 @@ def _commands_in(project: Path) -> app_token.Commands:
 def _prune(sessions: Path, now: float) -> None:
     """Remove the session directories whose `refresh-after` passed more than `PRUNE_AFTER` ago;
     a directory without a readable one is left."""
+    import app_token  # after the block gate, as `init`
+
     for directory in sessions.iterdir() if sessions.is_dir() else ():
-        try:
-            refresh = int((directory / "refresh-after").read_text(encoding="utf-8").strip())
-        except (OSError, ValueError):
-            continue
-        if now - refresh > PRUNE_AFTER:
+        refresh = app_token.refresh_after(directory)
+        if refresh is not None and now - refresh > PRUNE_AFTER:
             shutil.rmtree(directory)
 
 
@@ -228,7 +227,7 @@ def export_identity(
     import manual
     from set_status import IDENTITY_VARS
 
-    app = app_token.App(app_token._Openssl(), app_token._Http(), time.time) if app is None else app
+    app = app_token.github_app() if app is None else app
     try:
         if not env_file:
             raise manual.NoAgentToken("the hook received no CLAUDE_ENV_FILE")
@@ -251,19 +250,6 @@ def export_identity(
     return f"{IDENTITY_MARKER} ({reason}) — fix: {manual.IDENTITY_FIX}"
 
 
-def _session_dir() -> Path | None:
-    """`${CLAUDE_PLUGIN_DATA}/agent-gh/<session_id>` of the hook's stdin, or None."""
-    data = os.environ.get("CLAUDE_PLUGIN_DATA")
-    try:
-        payload = json.loads(sys.stdin.read())
-    except (OSError, ValueError):
-        return None
-    session = payload.get("session_id") if isinstance(payload, dict) else None
-    if not data or not isinstance(session, str) or not session:
-        return None
-    return Path(data) / "agent-gh" / session
-
-
 def agent_identity(project: Path) -> str | None:
     """The identity marker of a project with the block, or None; `release_drift` reports a
     config it cannot read."""
@@ -273,8 +259,10 @@ def agent_identity(project: Path) -> str | None:
     except (OSError, UnicodeError):
         return None
     try:
+        import app_token  # after the block gate, as `init`
+
         return export_identity(
-            _commands_in(project), os.environ.get("CLAUDE_ENV_FILE"), _session_dir()
+            _commands_in(project), os.environ.get("CLAUDE_ENV_FILE"), app_token.session_dir(None)
         )
     except ImportError as error:
         return f"{IDENTITY_MARKER} (cannot import app_token: {error})"

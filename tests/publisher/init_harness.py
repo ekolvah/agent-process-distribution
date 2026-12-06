@@ -20,6 +20,7 @@ from typing import Any, Callable
 
 import yaml
 
+from tests.publisher.agent_fake import AgentGitHub
 from tests.publisher.app_fakes import APP_ID, KEY_TEXT, FakeHttp, fake_app
 from tests.publisher.post_merge_fake import PostMergeGitHub
 
@@ -184,7 +185,7 @@ class Project:
         return f"PVTSSF_{self.owner}_{self.number}"
 
 
-class FakeGitHub(PostMergeGitHub):
+class FakeGitHub(PostMergeGitHub, AgentGitHub):
     """GitHub behind `gh` for the consumer `ekolvah/consumer`. It starts with template
     Project 4 linked to the publisher; `faults[command]` makes the next `copy` or `link`
     exit 1 either before its effect or after it (the lost response). Issues and PRs share
@@ -200,18 +201,13 @@ class FakeGitHub(PostMergeGitHub):
     `faults["rules-read"]` make those reads print GitHub's error body and exit 1 (change
     install-reports-post-merge-steps); `faults["rules-shape"]` makes the rules read answer a
     rule without `type` (change manual-shared-read-helpers). The `Area` options and views
-    mutations apply to a Project by node id (change init-replaces-project-areas). The
-    `gh repo view --json viewerPermission` and the GraphQL `viewerPermission` read answer by the
-    `GH_TOKEN` of their environment from `permissions` (change session-takes-the-bot-token);
-    `tokened` logs every call whose environment carries one (change agent-identity-standard-commands).
-    `calls` logs every call with its environment. `accounts` are the github.com accounts of
-    `gh auth status` and `tokens` their tokens by login, which `gh auth token --user <login>`
-    prints; `rulesets` are served as the
+    mutations apply to a Project by node id (change init-replaces-project-areas).
+    `tokened` logs every call whose environment carries a `GH_TOKEN` (change
+    agent-identity-standard-commands). `calls` logs every call with its environment;
+    `rulesets` are served as the
     `FakeGh` of `test_activate_protection.py` serves them, and the rules of the default branch
     require their checks too; `check_runs` are the runs on the head of every PR, `callers`
-    whether both process callers are on the default branch; a collaborator `PUT` opens an
-    invitation the invitee's token lists and accepts, which makes its permission `WRITE`;
-    `project_writers` are the logins with the Project's `WRITER` role (change
+    whether both process callers are on the default branch (change
     init-runs-post-merge-steps). `board` maps a board token to its classic scopes: with
     `project` its `viewerCanUpdate` reads true, and `gh project field-list` needs `read:org` and
     `read:discussion` too, as observed; `faults["board-read"]` makes its read exit 1 as on a
@@ -235,16 +231,11 @@ class FakeGitHub(PostMergeGitHub):
         self.empty = False
         self.allow_auto_merge = False
         self.required_checks: list[str] = []
-        self.permissions = {"agent-token": "WRITE"}
-        self.tokens: dict[str, str] = {}
         self.tokened: list[tuple[str, list[str]]] = []
         self.calls: list[tuple[list[str], dict[str, str] | None]] = []
-        self.accounts = [{"login": OWNER, "active": True}]
         self.rulesets: dict[int, dict[str, Any]] = {}
         self.check_runs = [check_run(name) for name in CHECK_APPS]
         self.callers = True
-        self.invitations: list[dict[str, Any]] = []
-        self.project_writers: set[str] = set()
         self.board: dict[str, frozenset[str]] = {BOARD_TOKEN: BOARD_SCOPES}
 
     def issue(self, title: str, state: str = "OPEN") -> dict[str, Any]:
@@ -287,31 +278,14 @@ class FakeGitHub(PostMergeGitHub):
             self.tokened.append((token, args))
         self.calls.append((args, env))
         return (
-            self._post_merge(args, token)
+            self._post_merge(args)
             or self._agent_route(args, token)
             or self._route(args, input, token)
         )
 
-    def _agent_route(
-        self, args: list[str], token: str | None
-    ) -> subprocess.CompletedProcess[str] | None:
-        """The App's repository name and the board token's reads (change
-        agent-acts-as-a-github-app)."""
-        if args[:2] == ["repo", "view"] and "nameWithOwner" in args:
-            assert args[2:] == ["--json", "nameWithOwner", "-q", ".nameWithOwner"], args
-            return _done(args, out=f"{OWNER}/{REPO_NAME}\n")
-        board = "viewerCanUpdate" in args[-1] and "viewerPermission" not in args[-1]
-        if args[:2] == ["api", "graphql"] and board:
-            return self._board_read(args, token)
-        if args[:2] == ["project", "field-list"]:
-            return self._field_list(args, token)
-        return None
-
     def _route(
         self, args: list[str], input: str | None, token: str | None
     ) -> subprocess.CompletedProcess[str]:
-        if args[0] in {"api", "repo"} and "viewerPermission" in args[-1]:
-            return self._permission(args, token)
         if args[0] == "api" and args[1].startswith(f"repos/{OWNER}/{REPO_NAME}"):
             return self._repo_read(args)
         if args[0] in {"secret", "variable"}:
@@ -321,47 +295,6 @@ class FakeGitHub(PostMergeGitHub):
         if args[:2] == ["api", "graphql"] and args[3].startswith("query=mutation"):
             return self._areas_write(args)
         return self._items(args) if args[0] in {"issue", "pr"} else self._projects(args)
-
-    def _permission(self, args: list[str], token: str | None) -> subprocess.CompletedProcess[str]:
-        """The token's `viewerPermission` on the consumer, as `gh repo view` and GraphQL
-        answer it, and with `viewerCanUpdate` asked the token's `viewer` id and its Project
-        role."""
-        if token not in self.permissions:
-            return _done(args, None, code=1, err="HTTP 401: Bad credentials\n")
-        if args[0] == "repo":
-            assert args == ["repo", "view", "--json", "viewerPermission"], args
-            return _done(args, {"viewerPermission": self.permissions[token]})
-        assert f"owner={OWNER}" in args and f"name={REPO_NAME}" in args, args
-        data: dict[str, Any] = {"repository": {"viewerPermission": self.permissions[token]}}
-        if "viewerCanUpdate" in args[-1]:
-            (login,) = [name for name, value in self.tokens.items() if value == token]
-            data["viewer"] = {"id": f"U_{login}"}
-            data["repositoryOwner"] = {
-                "projectV2": {"viewerCanUpdate": login in self.project_writers}
-            }
-        return _done(args, {"data": data})
-
-    def _board_read(self, args: list[str], token: str | None) -> subprocess.CompletedProcess[str]:
-        """`post_merge.PROJECT_READ` of the linked Project with a board token."""
-        if "board-read" in self.faults:
-            err = f"gh: Could not resolve to a Repository with the name '{OWNER}/{REPO_NAME}'.\n"
-            return _done(args, code=1, err=err)
-        if token not in self.board:
-            return _done(args, None, code=1, err="HTTP 401: Bad credentials\n")
-        can = "project" in self.board[token]
-        project = {"projectV2": {"viewerCanUpdate": can}}
-        return _done(args, {"data": {"repositoryOwner": project}})
-
-    def _field_list(self, args: list[str], token: str | None) -> subprocess.CompletedProcess[str]:
-        """`set_status`'s `gh project field-list <N> --owner <owner> --format json`."""
-        scopes = self.board.get(str(token), frozenset())
-        missing = sorted({"project", "read:org", "read:discussion"} - scopes)
-        if missing:
-            err = f"error: your authentication token is missing required scopes [{' '.join(missing)}]\n"
-            return _done(args, code=1, err=err)
-        (project,) = [p for p in self.projects if str(p.number) == args[2]]
-        fields = [{"id": project.field_id, "name": "Area"}, {"id": "status", "name": "Status"}]
-        return _done(args, {"fields": fields})
 
     def _repo_read(self, args: list[str]) -> subprocess.CompletedProcess[str]:
         """`gh api repos/<owner>/<name>` and `.../rules/branches/<default>`."""

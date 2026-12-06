@@ -50,8 +50,7 @@ stops after the plan. Confirmed writes run in a fixed order and print `written` 
 23. task-readings-url, -token, -dashboard  from the `grafana` MCP server of `~/.claude.json`:
     the `GRAFANA_URL` variable, the token secret on standard input, the dashboard import
 24-27. protection, agent-variable, approval-ruleset, auto-merge: once the installation PR is
-        merged, the steps of `post_merge.py`; all but protection only while the agent's GitHub
-        App is installed on the repository
+        merged, the steps of `post_merge.py`; the last three only with the agent's App installed
 
 Steps 14-15 are classified from `gh` reads of the repository's linked Projects and its
 owner's Projects, never from a previous run's output, so a retry reuses a copy that exists.
@@ -75,11 +74,9 @@ status line before the `manual` rows says so, as a state, not an action: the ins
 asks for no quality command. The default branch is written only by `onboarding-root`: the
 installation branch is otherwise the only push, and the Project copy and link, step 16's
 secret, step 22's `Area` options and views, the issue, the PR, step 23's variable and secret and
-steps 24-27 the only other GitHub writes. The Project calls, steps 16 and 22-27 and the
-reads of secrets and variables run as the person, without the session's `GH_TOKEN`,
-`GITHUB_TOKEN` and `GH_CONFIG_DIR`; the onboarding issue and PR keep the session's identity.
-`AGENT_PROCESS_REPOSITORY` overrides the process repository; the
-plan then prints it as its first line.
+steps 24-27 the only other GitHub writes. Every `gh` call but the onboarding issue and PR runs
+as the person (ADR 0050). `AGENT_PROCESS_REPOSITORY` overrides the process repository; the plan
+then prints it as its first line.
 """
 
 from __future__ import annotations
@@ -665,8 +662,8 @@ def _consumer_steps(ctx: Context, repo: str) -> list[Step]:
     ]
 
 
-def _gh_json(ctx: Context, *args: str, env: dict[str, str] | None = None) -> Any:
-    done = ctx.call("gh", *args, cwd=ctx.root, env=env)
+def _gh_json(ctx: Context, *args: str, session: bool = False) -> Any:
+    done = ctx.call("gh", *args, cwd=ctx.root, env=None if session else person_env())
     if done.stdout is None:
         raise InstallError(f"`gh {args[0]} {args[1]}` output not captured")
     try:
@@ -678,8 +675,7 @@ def _gh_json(ctx: Context, *args: str, env: dict[str, str] | None = None) -> Any
 def _repository(ctx: Context) -> tuple[str, str, str, list[dict[str, Any]]]:
     """Owner, name, default branch, and the Projects linked to the repository (gh prints them
     under `Nodes`)."""
-    fields = "owner,name,projectsV2,defaultBranchRef"
-    data = _gh_json(ctx, "repo", "view", "--json", fields, env=person_env())
+    data = _gh_json(ctx, "repo", "view", "--json", "owner,name,projectsV2,defaultBranchRef")
     try:
         linked = data.get("projectsV2") or {}
         nodes = linked.get("Nodes", linked.get("nodes")) or []
@@ -701,8 +697,7 @@ def _settings_default(ctx: Context, owner: str, name: str) -> str:
 
 def _reusable(ctx: Context, owner: str, title: str) -> tuple[list[dict[str, Any]], list[str]]:
     """The owner's open, unlinked Projects titled `title`, and every one so titled, named."""
-    query, login = f"query={PROJECTS_QUERY}", f"login={owner}"
-    data = _gh_json(ctx, "api", "graphql", "-f", query, "-f", login, env=person_env())
+    data = _gh_json(ctx, "api", "graphql", "-f", f"query={PROJECTS_QUERY}", "-f", f"login={owner}")
     try:
         projects = data["data"]["repositoryOwner"]["projectsV2"]
         nodes, total = list(projects["nodes"]), int(projects["totalCount"])
@@ -785,20 +780,8 @@ def _project_steps(
         )
 
     def copy() -> bool:
-        ctx.call(
-            "gh",
-            "project",
-            "copy",
-            TEMPLATE_PROJECT,
-            "--source-owner",
-            TEMPLATE_OWNER,
-            "--target-owner",
-            owner,
-            "--title",
-            title,
-            cwd=ctx.root,
-            env=person_env(),
-        )
+        copy = ("copy", TEMPLATE_PROJECT, "--source-owner", TEMPLATE_OWNER, "--target-owner", owner)
+        ctx.call("gh", "project", *copy, "--title", title, cwd=ctx.root, env=person_env())
         return True
 
     source = f"{TEMPLATE_OWNER} #{TEMPLATE_PROJECT}"
@@ -811,18 +794,16 @@ def _project_steps(
     )
 
 
-def _target(ctx: Context, repo: str, person: dict[str, str] | None = None) -> manual.Target:
-    """The rows' and steps' target; `person`, when given, is every `gh` call's environment
-    unless the call names its own."""
-
-    def gh(*args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-        return ctx.call("gh", *args, cwd=ctx.root, env=person if env is None else env, check=False)
-
+def _target(ctx: Context, repo: str) -> manual.Target:
+    """The person's target; a `gh` call naming its own `env` runs with it."""
+    person = person_env()
     return manual.Target(
         repo=repo,
         root=ctx.root,
         home=ctx.home,
-        gh=gh,
+        gh=lambda *args, env=None: ctx.call(
+            "gh", *args, cwd=ctx.root, env=env or person, check=False
+        ),
         gh_write=lambda *args, input=None: ctx.call(
             "gh", *args, cwd=ctx.root, input=input, env=person
         ),
@@ -958,11 +939,10 @@ def _run(
         default=default,
         git=lambda *args, check=True: ctx.git("-C", str(ctx.root), *args, check=check),
         gh=lambda *args: ctx.call("gh", *args, cwd=ctx.root),
-        gh_json=lambda *args: _gh_json(ctx, *args),
+        gh_json=lambda *args: _gh_json(ctx, *args, session=True),
         empty=empty,
     )
-    # The person's: the App sees no private user Project and holds no Secrets or Variables.
-    target = _target(ctx, repo, person_env())
+    target = _target(ctx, repo)
     post = post_merge.steps(target, to.branch)
     to.after_merge = [step.line for step in post if step.status == "after-merge"]
     before, after = onboarding.plan(to, planned)
@@ -982,7 +962,7 @@ def _run(
         )
     # What only a UI, the settings, the machine or the clone can do (`manual.py`), read
     # after the writes, so a Project this run copied and linked is read too.
-    for line in manual.rows(_target(ctx, repo, person_env())):
+    for line in manual.rows(_target(ctx, repo)):
         print(line)
     if conflict:
         print("error: resolve the conflicts above; nothing was written", file=sys.stderr)

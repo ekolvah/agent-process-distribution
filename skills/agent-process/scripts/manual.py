@@ -56,6 +56,11 @@ PRE_COMMIT_ID = "# ID: 138fd403232d2ddd5efb44317e38bf03"
 # The fix the `agent-identity` row and the plugin's session-start identity marker name.
 IDENTITY_FIX = "Install's Prepare in the agent-process skill, then restart Claude Code"
 BOARD_FIX = "the board-token step of Install's Prepare in the agent-process skill"
+# Whether a token can update the linked Project (the `agent-board` row).
+PROJECT_READ = (
+    "repositoryOwner(login:$owner){... on ProjectV2Owner{"
+    "projectV2(number:$number){viewerCanUpdate}}}"
+)
 PROJECT_SETTINGS = Path(".claude") / "settings.json"
 ATTRIBUTION = "OTEL_RESOURCE_ATTRIBUTES"
 
@@ -207,10 +212,7 @@ def board_token(home: Path | None = None) -> str:
     is missing or blank, `Unreadable` when it cannot be read."""
     token = _token_file((home or Path.home()) / BOARD_TOKEN_FILE.removeprefix("~/"))
     if not token:
-        raise NoAgentToken(
-            f"no board token in {BOARD_TOKEN_FILE} — fix: the board-token step of Install's "
-            "Prepare in the agent-process skill"
-        )
+        raise NoAgentToken(f"no board token in {BOARD_TOKEN_FILE} — fix: {BOARD_FIX}")
     return token
 
 
@@ -290,10 +292,8 @@ def _board_pending(t: Target) -> str | None:
         owner, number, _ = _linked(t)
     except Unreadable:
         return None
-    import post_merge  # here: post_merge imports this module
-
     env = identity_env(token)
-    query = f"query($owner:String!,$number:Int!){{{post_merge.PROJECT_READ}}}"
+    query = f"query($owner:String!,$number:Int!){{{PROJECT_READ}}}"
     fields = ("-f", f"owner={owner}", "-F", f"number={number}", "-f", f"query={query}")
     read = _gh_read(t, "api", "graphql", *fields, env=env)
     try:

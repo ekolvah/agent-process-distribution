@@ -78,7 +78,6 @@ class Installation:
     repo: str
     id: int
     slug: str
-    permissions: dict[str, str]
 
 
 class _Openssl:
@@ -180,7 +179,7 @@ def installation(commands: Commands, home: Path, app: App) -> Installation:
         raise manual.NoAgentToken(f"the installation lacks {', '.join(missing)}")
     if permissions.get("administration") == "write":
         raise manual.NoAgentToken("the installation holds administration: write")
-    return Installation(app_id, repo, int(data["id"]), str(data["app_slug"]), permissions)
+    return Installation(app_id, repo, int(data["id"]), str(data["app_slug"]))
 
 
 def _expiry(text: str) -> float:
@@ -209,11 +208,17 @@ def _mint(commands: Commands, home: Path, app: App, directory: Path) -> None:
     (directory / REFRESH_AFTER).write_text(str(refresh), encoding="utf-8")
 
 
-def _due(directory: Path, now: float) -> bool:
+def refresh_after(directory: Path) -> int | None:
+    """The time `directory`'s token is due for a refresh, or None when unreadable."""
     try:
-        return now >= int((directory / REFRESH_AFTER).read_text(encoding="utf-8").strip())
+        return int((directory / REFRESH_AFTER).read_text(encoding="utf-8").strip())
     except (OSError, ValueError):
-        return True
+        return None
+
+
+def _due(directory: Path, now: float) -> bool:
+    refresh = refresh_after(directory)
+    return refresh is None or now >= refresh
 
 
 def login(commands: Commands, home: Path, app: App, directory: Path) -> None:
@@ -251,11 +256,13 @@ class _Lock:
         self.path.unlink(missing_ok=True)
 
 
-def _session_dir(stdin: str | None) -> Path | None:
+def session_dir(stdin: str | None) -> Path | None:
+    """`${CLAUDE_PLUGIN_DATA}/agent-gh/<session_id>` of the hook's payload (`stdin`, else
+    read from standard input), or None."""
     data = os.environ.get("CLAUDE_PLUGIN_DATA")
     try:
         payload = json.loads(sys.stdin.read() if stdin is None else stdin)
-    except json.JSONDecodeError:
+    except (OSError, ValueError):
         return None
     session = payload.get("session_id") if isinstance(payload, dict) else None
     if not data or not isinstance(session, str) or not session:
@@ -309,7 +316,7 @@ def main(
             return 1
         print(args.dir)
         return 0
-    directory = _session_dir(stdin)
+    directory = session_dir(stdin)
     if directory is None:
         return 0
     if args.command == "end":

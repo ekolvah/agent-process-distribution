@@ -494,7 +494,7 @@ def test_plugin_hooks_allow_shell_navigation_in_an_adopted_repository(tmp_path: 
         if event == "PreToolUse" and re.fullmatch(m or ".*", "Bash")
     ]
     assert len(hooks) == 1 and "app_token pre-bash" in hooks[0], hooks
-    extra = {"CLAUDE_PLUGIN_DATA": (tmp_path / "data").as_posix()}
+    extra: dict[str, str | None] = {"CLAUDE_PLUGIN_DATA": (tmp_path / "data").as_posix()}
     result = run_plugin_hook(tmp_path, hooks[0], _shell_read(tmp_path), extra)
     assert (result.returncode, result.stdout) == (0, ""), result.stderr
 
@@ -513,7 +513,7 @@ def test_plugin_hooks_refresh_the_token_in_an_adopted_repository(tmp_path: Path)
 
     _adopt(tmp_path)
     session = tmp_path / "data" / "agent-gh" / "session-1"
-    extra = {"CLAUDE_PLUGIN_DATA": (tmp_path / "data").as_posix()}
+    extra: dict[str, str | None] = {"CLAUDE_PLUGIN_DATA": (tmp_path / "data").as_posix()}
     result = run_plugin_hook(tmp_path, pre_bash, _shell_read(tmp_path), extra)
     assert (result.returncode, result.stdout) == (0, ""), result.stderr
     assert not session.exists()
