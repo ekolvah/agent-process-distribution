@@ -4,7 +4,7 @@
 
 ## 1. Bootstrap (the person's step)
 
-- [ ] 1.1 Ask the person to run `gh variable set AGENT_BOT --body ekolvah-agent --repo ekolvah/agent-process-distribution` (design D3); verify `gh variable list --repo ekolvah/agent-process-distribution --json name,value` lists it
+- [x] 1.1 Ask the person to run `gh variable set AGENT_BOT --body ekolvah-agent --repo ekolvah/agent-process-distribution` (design D3); verify `gh variable list --repo ekolvah/agent-process-distribution --json name,value` lists it
 
 ## 2. RED
 
