@@ -50,7 +50,7 @@ MCP = "grafana MCP server in ~/.claude.json"
 # The line pre-commit writes into every hook it installs (observed 2026-09-30).
 PRE_COMMIT_ID = "# ID: 138fd403232d2ddd5efb44317e38bf03"
 # The fix the `agent-identity` row and the plugin's session-start identity marker name.
-IDENTITY_FIX = "Install step 5 of the agent-process skill, then restart Claude Code"
+IDENTITY_FIX = "Install's Prepare in the agent-process skill, then restart Claude Code"
 # The agent's permission: it writes and merges through the ruleset, but cannot change it.
 AGENT_PERMISSIONS = {"WRITE", "MAINTAIN"}
 BOT_KEY = "agent-process.bot"  # the git config key naming the agent's login

@@ -35,10 +35,20 @@ def run_gh(cmd: list[str], env: dict[str, str] | None = None) -> str:
     return result.stdout
 
 
+# The variables that pick `gh`'s identity over its stored active account; a session holds
+# `GH_CONFIG_DIR` naming the App's token (ADR 0050).
+IDENTITY_VARS = ("GH_TOKEN", "GITHUB_TOKEN", "GH_CONFIG_DIR")
+
+
+def identity_env(token: str | None = None) -> dict[str, str]:
+    """This environment without `IDENTITY_VARS`, plus `GH_TOKEN` when `token` is given."""
+    env = {k: v for k, v in os.environ.items() if k not in IDENTITY_VARS}
+    return env if token is None else {**env, "GH_TOKEN": token}
+
+
 def person_env() -> dict[str, str]:
-    """This environment without `GH_TOKEN` and `GITHUB_TOKEN`, which take precedence over
-    stored credentials, so `gh` runs as its stored active account."""
-    return {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN")}
+    """This environment without `IDENTITY_VARS`, so `gh` runs as its stored active account."""
+    return identity_env()
 
 
 def person_gh(cmd: list[str]) -> str:

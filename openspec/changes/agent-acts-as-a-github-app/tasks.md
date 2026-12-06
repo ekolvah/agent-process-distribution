@@ -14,8 +14,8 @@
 
 ## 2. Token
 
-- [ ] 2.1 Add `skills/agent-process/scripts/app_token.py` per design D2–D4: `installation(project)` returning the id, `app_slug` and permissions or a reason; `APP_PERMISSIONS`; `login --dir` minting into the named directory with `identity_env()` plus that `GH_CONFIG_DIR`, printing the directory, re-minting when due; `pre-bash` refreshing under the session directory's own lock; `end` removing the session's directory; verify `python -m pytest tests/publisher/test_app_token.py -q`
-- [ ] 2.2 In `skills/agent-process/scripts/plugin_env.py` replace `export_identity`'s `GH_TOKEN` with the session directory export, unsetting `IDENTITY_VARS` (design D4, D6), and prune directories whose `refresh-after` passed more than seven days ago; add to `hooks/hooks.json` the guarded `PreToolUse` `Bash` entry running `sh bin/agent-process app_token pre-bash` and the guarded `SessionEnd` entry running `app_token end`; verify `python -m pytest tests/publisher/test_session_start.py tests/publisher/test_plugin.py -q`, then commit 2.1–2.2 with their ticks
+- [x] 2.1 Add `skills/agent-process/scripts/app_token.py` per design D2–D4: `installation(project)` returning the id, `app_slug` and permissions or a reason; `APP_PERMISSIONS`; `login --dir` minting into the named directory with `identity_env()` plus that `GH_CONFIG_DIR`, printing the directory, re-minting when due; `pre-bash` refreshing under the session directory's own lock; `end` removing the session's directory; verify `python -m pytest tests/publisher/test_app_token.py -q`
+- [x] 2.2 In `skills/agent-process/scripts/plugin_env.py` replace `export_identity`'s `GH_TOKEN` with the session directory export, unsetting `IDENTITY_VARS` (design D4, D6), and prune directories whose `refresh-after` passed more than seven days ago; add to `hooks/hooks.json` the guarded `PreToolUse` `Bash` entry running `sh bin/agent-process app_token pre-bash` and the guarded `SessionEnd` entry running `app_token end`; verify `python -m pytest tests/publisher/test_session_start.py tests/publisher/test_plugin.py -q`, then commit 2.1–2.2 with their ticks
 
 ## 3. Board and init
 

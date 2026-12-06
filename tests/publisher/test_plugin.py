@@ -27,6 +27,7 @@ ALWAYS_ON = PACKAGE / "always-on.md"
 SCRIPTS = PACKAGE / "scripts"
 MOVED_SCRIPTS = {
     "activate_protection.py",
+    "app_token.py",
     "archive_change.py",
     "check_red.py",
     "dashboard.py",

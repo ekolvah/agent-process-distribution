@@ -17,10 +17,13 @@ writes nothing, so the launcher falls back to `python` and the next session retr
 In a project whose `openspec/config.yaml` holds the agent-process block (`CLAUDE_PROJECT_DIR`,
 else the current directory), the hook also runs `init.release_drift`, the check of
 `start_change`, and prints `agent-process release drift` with its message, or with `cannot
-check` and the reason. There it also exports `GH_TOKEN` through `CLAUDE_ENV_FILE`: the token
-`gh` holds for the login `git config agent-process.bot` names, when that token can write to the
-repository (`manual.agent_token`); otherwise it prints `agent-process agent identity not set`
-with the reason and the fix, and the session runs as `gh`'s active account. `init` and `manual`
+check` and the reason. There it also logs the GitHub App's installation token into the session
+directory `${CLAUDE_PLUGIN_DATA}/agent-gh/<session_id>` (`app_token.login`), and through
+`CLAUDE_ENV_FILE` unsets `GH_TOKEN GITHUB_TOKEN` and exports `GH_CONFIG_DIR` naming it; the
+`PreToolUse` hook on `Bash` refreshes the token there (ADR 0050). Otherwise it prints `agent-process
+agent identity not set` with the reason and the fix, and the session runs as `gh`'s active
+account. It also removes the session directories whose `refresh-after` passed more than
+`PRUNE_AFTER` ago, the leftovers of sessions that never ended. `init`, `manual` and `app_token`
 import only the standard library, so they run before the environment exists. All markers share
 one JSON, a `systemMessage` line each.
 
@@ -52,7 +55,7 @@ else:
     HELD = BlockingIOError
 
 if TYPE_CHECKING:
-    import manual
+    import app_token
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[3]
 MANIFEST = PLUGIN_ROOT / ".agent-process" / "requirements.txt"
@@ -61,6 +64,7 @@ DRIFT_MARKER = "agent-process release drift"
 IDENTITY_MARKER = "agent-process agent identity not set"
 BEGIN = "# agent-process:begin"  # the first line of the installer's config block
 LOCK_WAIT = 240  # seconds; below the hook's timeout of 300, so the marker reaches the session
+PRUNE_AFTER = 7 * 24 * 3600  # seconds past a session directory's `refresh-after`
 
 
 class InstallError(Exception):
@@ -175,17 +179,19 @@ def release_drift(project: Path) -> str | None:
     return None if drift is None else f"agent-process {drift}"
 
 
-def _commands_in(project: Path) -> manual.Run:
-    """`manual.Run` in `project`; a program that cannot start raises `OSError` naming it."""
+def _commands_in(project: Path) -> app_token.Commands:
+    """`app_token.Commands` in `project`; a program that cannot start raises `OSError` naming
+    it."""
 
     def run(
-        program: str, *args: str, env: dict[str, str] | None = None
+        program: str, *args: str, env: dict[str, str] | None = None, input: str | None = None
     ) -> subprocess.CompletedProcess[str]:
         try:
             return subprocess.run(
                 [shutil.which(program) or program, *args],
                 cwd=project,
                 env=env,
+                input=input,
                 capture_output=True,
                 encoding="utf-8",
                 check=False,
@@ -196,17 +202,44 @@ def _commands_in(project: Path) -> manual.Run:
     return run
 
 
-def export_identity(run: manual.Run, env_file: str | None) -> str | None:
-    """Append the agent's `GH_TOKEN` to `env_file`; the identity marker, or None. The token is
-    in no output."""
-    import manual  # after the block gate, as `init`
+def _prune(sessions: Path, now: float) -> None:
+    """Remove the session directories whose `refresh-after` passed more than `PRUNE_AFTER` ago;
+    a directory without a readable one is left."""
+    for directory in sessions.iterdir() if sessions.is_dir() else ():
+        try:
+            refresh = int((directory / "refresh-after").read_text(encoding="utf-8").strip())
+        except (OSError, ValueError):
+            continue
+        if now - refresh > PRUNE_AFTER:
+            shutil.rmtree(directory)
 
+
+def export_identity(
+    run: app_token.Commands,
+    env_file: str | None,
+    directory: Path | None,
+    *,
+    home: Path | None = None,
+    app: app_token.App | None = None,
+) -> str | None:
+    """Log the App's token into the session `directory` and point `env_file` at it; the
+    identity marker, or None. The token is in no output."""
+    import app_token  # after the block gate, as `init`
+    import manual
+    from set_status import IDENTITY_VARS
+
+    app = app_token.App(app_token._Openssl(), app_token._Http(), time.time) if app is None else app
     try:
         if not env_file:
             raise manual.NoAgentToken("the hook received no CLAUDE_ENV_FILE")
-        token = manual.agent_token(run)
+        if directory is None:
+            raise manual.NoAgentToken("the hook received no CLAUDE_PLUGIN_DATA or session_id")
+        _prune(directory.parent, app.clock())
+        app_token.login(run, Path.home() if home is None else home, app, directory)
+        unset = " ".join(name for name in IDENTITY_VARS if name != "GH_CONFIG_DIR")
         with open(env_file, "a", encoding="utf-8") as exports:
-            exports.write(f"export GH_TOKEN={shlex.quote(token)}\n")
+            exports.write(f"unset {unset}\n")
+            exports.write(f"export GH_CONFIG_DIR={shlex.quote(directory.as_posix())}\n")
     except manual.NoAgentToken as error:
         reason = str(error)
     except manual.Unreadable as error:
@@ -218,6 +251,19 @@ def export_identity(run: manual.Run, env_file: str | None) -> str | None:
     return f"{IDENTITY_MARKER} ({reason}) — fix: {manual.IDENTITY_FIX}"
 
 
+def _session_dir() -> Path | None:
+    """`${CLAUDE_PLUGIN_DATA}/agent-gh/<session_id>` of the hook's stdin, or None."""
+    data = os.environ.get("CLAUDE_PLUGIN_DATA")
+    try:
+        payload = json.loads(sys.stdin.read())
+    except (OSError, ValueError):
+        return None
+    session = payload.get("session_id") if isinstance(payload, dict) else None
+    if not data or not isinstance(session, str) or not session:
+        return None
+    return Path(data) / "agent-gh" / session
+
+
 def agent_identity(project: Path) -> str | None:
     """The identity marker of a project with the block, or None; `release_drift` reports a
     config it cannot read."""
@@ -227,9 +273,11 @@ def agent_identity(project: Path) -> str | None:
     except (OSError, UnicodeError):
         return None
     try:
-        return export_identity(_commands_in(project), os.environ.get("CLAUDE_ENV_FILE"))
+        return export_identity(
+            _commands_in(project), os.environ.get("CLAUDE_ENV_FILE"), _session_dir()
+        )
     except ImportError as error:
-        return f"{IDENTITY_MARKER} (cannot import manual: {error})"
+        return f"{IDENTITY_MARKER} (cannot import app_token: {error})"
 
 
 def main() -> int:
