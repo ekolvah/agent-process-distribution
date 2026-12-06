@@ -30,7 +30,7 @@ def test_tracking_issue_created() -> None:
     set_status = load_script("set_status")
     gh = Gh()
 
-    set_status.set_status(7, "In Progress", area="Observability", gh=gh)
+    set_status.set_status(7, "In Progress", area="Observability", board=gh)
 
     edits = gh.edits()
     assert len(edits) == 2
@@ -49,7 +49,7 @@ def test_area_field_drift(capsys: pytest.CaptureFixture[str]) -> None:
     gh = Gh()
 
     with pytest.raises(SystemExit) as exc:
-        set_status.main(["7", "In Progress", "--area", "Urgent"], gh=gh)
+        set_status.main(["7", "In Progress", "--area", "Urgent"], board=gh)
 
     assert exc.value.code == 2
     assert gh.edits() == []
@@ -58,7 +58,7 @@ def test_area_field_drift(capsys: pytest.CaptureFixture[str]) -> None:
 
     gh = Gh(fields=NO_AREA)
     with pytest.raises(SystemExit) as exc:
-        set_status.main(["7", "In Progress", "--area", "Observability"], gh=gh)
+        set_status.main(["7", "In Progress", "--area", "Observability"], board=gh)
     assert exc.value.code == 2
     assert gh.edits() == []
     assert "no field 'Area'" in capsys.readouterr().err
@@ -69,7 +69,7 @@ def test_area_only() -> None:
     set_status = load_script("set_status")
     gh = Gh()
 
-    set_status.main(["7", "--area", "Observability"], gh=gh)
+    set_status.main(["7", "--area", "Observability"], board=gh)
 
     edits = gh.edits()
     assert len(edits) == 1
@@ -78,7 +78,7 @@ def test_area_only() -> None:
 
     gh = Gh()
     with pytest.raises(SystemExit) as exc:
-        set_status.main(["7"], gh=gh)
+        set_status.main(["7"], board=gh)
     assert exc.value.code == 2
     assert gh.edits() == []
 
@@ -88,7 +88,7 @@ def test_linked_project_of_another_owner() -> None:
     set_status = load_script("set_status")
     gh = Gh(projects=[{**PROJECT, "resourcePath": "/orgs/acme/projects/4"}])
 
-    set_status.set_status(7, "In Progress", gh=gh)
+    set_status.set_status(7, "In Progress", board=gh)
 
     owners = [c[c.index("--owner") + 1] for c in gh.calls if "--owner" in c]
     assert owners and set(owners) == {"acme"}
@@ -101,7 +101,7 @@ def test_several_linked_projects(capsys: pytest.CaptureFixture[str]) -> None:
     gh = Gh(projects=[PROJECT, other])
 
     with pytest.raises(SystemExit) as exc:
-        set_status.main(["7", "In Progress"], gh=gh)
+        set_status.main(["7", "In Progress"], board=gh)
 
     assert exc.value.code == 2
     assert gh.edits() == []
@@ -111,7 +111,7 @@ def test_several_linked_projects(capsys: pytest.CaptureFixture[str]) -> None:
 
     gh = Gh(projects=[])
     with pytest.raises(SystemExit) as exc:
-        set_status.main(["7", "In Progress"], gh=gh)
+        set_status.main(["7", "In Progress"], board=gh)
     assert exc.value.code == 2
     assert gh.edits() == []
 

@@ -115,6 +115,11 @@ class _Http:
             raise HttpError(0, f"{method} {path}: {exc}") from None
 
 
+def github_app() -> App:
+    """The App over the `openssl` binary, GitHub's API and the wall clock."""
+    return App(_Openssl(), _Http(), time.time)
+
+
 def _commands(
     program: str, *args: str, env: dict[str, str] | None = None, input: str | None = None
 ) -> subprocess.CompletedProcess[str]:
@@ -293,7 +298,7 @@ def main(
     parser.add_argument("--dir", type=Path, help="login: the gh config directory to mint into")
     args = parser.parse_args(argv)
     home = Path.home() if home is None else home
-    app = App(_Openssl(), _Http(), time.time) if app is None else app
+    app = github_app() if app is None else app
     if args.command == "login":
         if args.dir is None:
             parser.error("login needs --dir")

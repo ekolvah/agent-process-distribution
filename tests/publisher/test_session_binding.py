@@ -73,7 +73,7 @@ def test_second_task_in_one_session(
     gh = Gh(status="Planned", root=root)
 
     with pytest.raises(SystemExit) as exc:
-        start_change.main(START, gh=gh, root=root)
+        start_change.main(START, gh=gh, board=gh, root=root)
 
     assert exc.value.code == 2
     assert develops(gh) == []
@@ -88,7 +88,7 @@ def test_plan_creates_the_issue(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     root = make_change(tmp_path, tasks=GROUP0.format(token=PLACEHOLDER))
     monkeypatch.setenv(_VARIABLE, "s-plan")
 
-    create.main(_AREA, gh=Gh(root=root), root=root)
+    create.main(_AREA, gh=Gh(root=root), board=Gh(root=root), root=root)
 
     assert _ledger(root).read_text(encoding="utf-8").splitlines() == [f"s-plan {ISSUE}"]
 
@@ -99,7 +99,7 @@ def test_no_session_variable(tmp_path: Path, capsys: pytest.CaptureFixture[str])
     root = make_change(tmp_path, tasks=GROUP0.format(token=TOKEN))
     gh = Gh(status="Planned", root=root)
 
-    start_change.main(START, gh=gh, root=root)
+    start_change.main(START, gh=gh, board=gh, root=root)
 
     assert "session not bound" in capsys.readouterr().out
     assert len(develops(gh)) == 1
@@ -115,9 +115,11 @@ def test_plan_and_implementation_in_two_sessions(
     archive_change = load_script("archive_change")
     root = make_change(tmp_path, tasks=GROUP0.format(token=PLACEHOLDER))
     monkeypatch.setenv(_VARIABLE, "s-plan")
-    create.main(_AREA, gh=Gh(root=root), root=root)
+    create.main(_AREA, gh=Gh(root=root), board=Gh(root=root), root=root)
     monkeypatch.setenv(_VARIABLE, "s-impl")
-    start_change.main(START, gh=Gh(status="Planned", root=root), root=root)
+    start_change.main(
+        START, gh=Gh(status="Planned", root=root), board=Gh(status="Planned", root=root), root=root
+    )
     worktree = root / ".claude" / "worktrees" / CHANGE
 
     code = archive_change.archive_change(CHANGE, root=worktree, run=_archive_run(root, worktree))
@@ -151,7 +153,7 @@ def test_side_issue_refused_before_create(
     gh = Gh(root=root)
 
     with pytest.raises(SystemExit) as exc:
-        create.main(_AREA, gh=gh, root=root)
+        create.main(_AREA, gh=gh, board=gh, root=root)
 
     assert exc.value.code == 2
     assert creates(gh) == []

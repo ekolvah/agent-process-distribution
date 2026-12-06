@@ -114,8 +114,6 @@ NOT_FOUND = {"message": "Not Found", "status": "404"}
 # The installation PR's head commit, and the GitHub Actions app id of each process check run.
 HEAD_SHA = "c" * 40
 CHECK_APPS = {"agent-process / quality": 15368, "agent-review / agent-review": 15369}
-AGENT = "agent-bot"
-AGENT_TOKEN = "gho_agent_secret"
 BOARD_TOKEN = "ghp_sentinel_board_token"  # pragma: allowlist secret
 BOARD_SCOPES = frozenset({"project", "read:org", "read:discussion"})
 
@@ -704,21 +702,6 @@ def board_token(sb: Sandbox, token: str = BOARD_TOKEN) -> None:
     path = sb.home / ".claude" / "agent-process-board-token"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(token + "\n", encoding="utf-8")
-
-
-def agent_identity(sb: Sandbox, bot: str = "agent", token: str | None = "agent-token") -> None:
-    """The clone's `agent-process.bot` is `bot`, and `gh` holds `token` for it, if any."""
-    git("config", "agent-process.bot", bot, cwd=sb.root)
-    if token is not None:
-        sb.github.tokens[bot] = token
-
-
-def agent_account(sb: Sandbox, login: str = AGENT, token: str = AGENT_TOKEN) -> None:
-    """A github.com account besides the person in `gh auth status`, with `token`, which reads
-    the consumer as an outside collaborator does until it accepts an invitation."""
-    sb.github.accounts.append({"login": login, "active": False})
-    sb.github.tokens[login] = token
-    sb.github.permissions.setdefault(token, "READ")
 
 
 def which(name: str) -> str | None:

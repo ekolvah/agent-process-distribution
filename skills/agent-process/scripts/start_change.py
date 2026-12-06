@@ -57,7 +57,7 @@ from pathlib import Path
 from archive_change import mark_own_task
 from init import release_drift
 from session_binding import PLACEHOLDER, bind, ledger_path, tracking_issue
-from set_status import Gh, _json, _linked_project, _repo, run_gh, set_status
+from set_status import Gh, _json, board_gh, board_token, run_gh, set_status, status
 
 ROOT = Path.cwd()
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -94,25 +94,6 @@ def verdict(change_dir: Path) -> str:
             "\n".join(f"{review}: {error.json_path}: {error.message}" for error in errors)
         )
     return str(data["verdict"])
-
-
-def _status(gh: Gh, number: int) -> str:
-    """The Status name of the issue's item on the linked Project — the one `set_status`
-    writes, matched by title (`gh issue view --json projectItems` prints one entry per
-    Project with the Project's `title`); `none` when the issue is no item of it."""
-    owner, name, projects = _repo(gh)
-    linked = str(_linked_project(owner, name, projects)["title"])
-    out = gh(["gh", "issue", "view", str(number), "--json", "projectItems"])
-    try:
-        items = json.loads(out)["projectItems"]
-    except (json.JSONDecodeError, KeyError, TypeError) as exc:
-        raise RuntimeError(
-            f"`gh issue view {number} --json projectItems` returned {out!r}"
-        ) from exc
-    for item in items:
-        if str(item.get("title")) == linked:
-            return str((item.get("status") or {}).get("name") or "none")
-    return "none"
 
 
 def first_worktree(listing: str) -> Path:
@@ -236,8 +217,14 @@ def commit_plan(change: str, worktree: Path, gh: Gh) -> None:
     gh(["git", "-C", str(worktree), "commit", "-m", f"chore: plan {change}"])
 
 
-def start_change(
-    change: str, *, planner: str, implementer: str, gh: Gh = run_gh, root: Path = ROOT
+def start_change(  # noqa: PLR0913 -- one runner per identity: the App and the board
+    change: str,
+    *,
+    planner: str,
+    implementer: str,
+    gh: Gh = run_gh,
+    board: Gh = board_gh,
+    root: Path = ROOT,
 ) -> int:
     if drift := release_drift(root, SCRIPT_DIR):
         print(drift, file=sys.stderr)
@@ -259,9 +246,9 @@ def start_change(
     if number is None:
         print(f"{not_finished}; tasks.md still carries `{PLACEHOLDER}`", file=sys.stderr)
         return 2
-    status = _status(gh, number)
-    if status != "Planned":
-        print(f"{not_finished}; issue #{number} Status: {status}", file=sys.stderr)
+    current = status(number, board)
+    if current != "Planned":
+        print(f"{not_finished}; issue #{number} Status: {current}", file=sys.stderr)
         return 2
     bind(number, environ=os.environ, ledger=lambda: ledger_path(gh, root))
     worktree = main_worktree(root, gh) / WORKTREES / change
@@ -299,7 +286,7 @@ def start_change(
         left.pop(0)
         commit_plan(change, worktree, gh)
         left.pop(0)
-        set_status(number, "In Progress", gh=gh)
+        set_status(number, "In Progress", board=board)
         left.pop(0)
         gh(["gh", "issue", "comment", str(number), "--body", body])
     except OSError as exc:
@@ -313,7 +300,9 @@ def start_change(
     return 0
 
 
-def main(argv: list[str] | None = None, *, gh: Gh = run_gh, root: Path = ROOT) -> None:
+def main(
+    argv: list[str] | None = None, *, gh: Gh = run_gh, board: Gh | None = None, root: Path = ROOT
+) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("change", help="change name under openspec/changes/")
     parser.add_argument(
@@ -324,8 +313,11 @@ def main(argv: list[str] | None = None, *, gh: Gh = run_gh, root: Path = ROOT) -
     )
     ns = parser.parse_args(argv)
     try:
+        if board is None:
+            board_token()
+            board = board_gh
         code = start_change(
-            ns.change, planner=ns.planner, implementer=ns.implementer, gh=gh, root=root
+            ns.change, planner=ns.planner, implementer=ns.implementer, gh=gh, board=board, root=root
         )
     except (FileNotFoundError, KeyError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
