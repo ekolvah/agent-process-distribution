@@ -26,7 +26,7 @@
 
 ## 5. Deliver
 
-- [ ] 5.1 Run `agent-process archive_change app-opens-the-installation-pr`, then `gh pr create --title "fix: app-opens-the-installation-pr" --body-file <report>`. The report names the tracking issue as a plain reference and carries the scenario-to-test map. It names the principles the change interacts with: goal 1 and goal 3, §III/§IV (no silent identity fallback), and §VII (reuse of `app_token.login`, `activate_protection` and `manual`)
+- [x] 5.1 Run `agent-process archive_change app-opens-the-installation-pr`, then `gh pr create --title "fix: app-opens-the-installation-pr" --body-file <report>`. The report names the tracking issue as a plain reference and carries the scenario-to-test map. It names the principles the change interacts with: goal 1 and goal 3, §III/§IV (no silent identity fallback), and §VII (reuse of `app_token.login`, `activate_protection` and `manual`)
 - [ ] 5.2 Run `gh pr merge <PR> --auto --squash`, then `agent-process wait_for_pr <PR>`, and handle review threads per the delivery procedure
 
 ## Scenario → test map
