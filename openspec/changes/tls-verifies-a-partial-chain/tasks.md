@@ -4,8 +4,8 @@
 
 ## 1. RED
 
-- [ ] 1.1 Add `tests/publisher/test_tls.py::test_request_verifies_a_partial_chain`, parametrized over `app_token._Http().call` and `readings_setup.Client(...)._call`: replace `urllib.request.urlopen` with a fake that records its `context` keyword and answers `{}`; assert the context is an `ssl.SSLContext` with `verify_mode == ssl.CERT_REQUIRED`, `check_hostname`, and `VERIFY_X509_PARTIAL_CHAIN` in `verify_flags`
-- [ ] 1.2 Run `agent-process check_red` on the test of 1.1, verify both cases fail for the missing context, and commit RED with the group 1 ticks
+- [x] 1.1 Add `tests/publisher/test_tls.py::test_request_verifies_a_partial_chain`, parametrized over `app_token._Http().call` and `readings_setup.Client(...)._call`: replace `urllib.request.urlopen` with a fake that records its `context` keyword and answers `{}`; assert the context is an `ssl.SSLContext` with `verify_mode == ssl.CERT_REQUIRED`, `check_hostname`, and `VERIFY_X509_PARTIAL_CHAIN` in `verify_flags`
+- [x] 1.2 Run `agent-process check_red` on the test of 1.1, verify both cases fail for the missing context, and commit RED with the group 1 ticks
 
 ## 2. Implementation
 
