@@ -3,9 +3,11 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
-from tests.publisher.init_harness import OWNER, REPO_NAME, Runner, Sandbox, git
+from tests.publisher.app_fakes import SLUG
+from tests.publisher.init_harness import OWNER, REPO_NAME, ROOT, Runner, Sandbox, git
 
 
 def _refs(path: Path) -> str:
@@ -18,6 +20,11 @@ def _git_state(sb: Sandbox) -> tuple[str, str, str]:
     head = (sb.root / ".git" / "HEAD").read_text(encoding="utf-8")
     return _refs(sb.root), head, _refs(sb.origin)
 
+
+# The post-merge steps of a run before the merge, the App installed (the sandbox's default).
+AFTER_MERGE = dict.fromkeys(
+    ("protection", "agent-variable", "approval-ruleset", "auto-merge"), "after-merge"
+)
 
 AREA_WRITES = (
     "updateProjectV2Field(",
@@ -86,6 +93,16 @@ def _pushes(runner: Runner) -> list[list[str]]:
 
 
 PROCESS_CHECKS = ("agent-process / quality", "agent-review / agent-review")
+TEMPLATES = ROOT / "skills" / "agent-process" / "templates"
+APPROVAL = json.loads((TEMPLATES / "approval_ruleset.json").read_text(encoding="utf-8"))
+
+
+def _done_states(sb: Sandbox) -> None:
+    """Every post-merge state as the post-merge run leaves it."""
+    sb.github.required_checks = list(PROCESS_CHECKS)
+    sb.github.variables["AGENT_BOT"] = SLUG
+    sb.github.rulesets[1000] = {**APPROVAL, "id": 1000, "source_type": "Repository"}
+    sb.github.allow_auto_merge = True
 
 
 def _manual_rows(out: str) -> list[str]:

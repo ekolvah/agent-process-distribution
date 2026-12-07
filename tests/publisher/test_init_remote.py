@@ -64,7 +64,8 @@ from tests.publisher.init_harness import (
     which,
 )
 from tests.publisher.init_reads import (
-    PROCESS_CHECKS,
+    AFTER_MERGE,
+    _done_states,
     _gh_kind,
     _git_state,
     _manual_rows,
@@ -98,7 +99,9 @@ def test_remote_writes_are_project_and_pr(sandbox: Sandbox) -> None:
     main = git("rev-parse", "main", cwd=sandbox.root)
     assert install(init, sandbox, "--confirm", runner=runner) == 0
     kinds = sorted(_gh_kind(args) for args in runner.gh())
-    assert [kind for kind in kinds if kind != "read"] == ["copy", "issue", "link", "pr"], kinds
+    assert [kind for kind in kinds if kind != "read"] == ["copy", "issue", "link", "login", "pr"], (
+        kinds
+    )
     (push,) = _pushes(runner)
     assert push[-1] == BRANCH, push
     for cmd in runner.log:
@@ -194,7 +197,9 @@ def test_app_opens_the_pr_from_another_session(
 
 
 def _no_app(sb: Sandbox) -> None:
-    subprocess.run(["git", "config", "--unset-all", "agent-process.app-id"], cwd=sb.root, check=False)
+    subprocess.run(
+        ["git", "config", "--unset-all", "agent-process.app-id"], cwd=sb.root, check=False
+    )
 
 
 @pytest.mark.parametrize("mode", ["--dry-run", "--confirm"])
@@ -228,7 +233,9 @@ def test_repository_with_no_commits(sandbox: Sandbox, capfd: pytest.CaptureFixtu
     assert (sandbox.github.state(), _git_state(sandbox)) == before
     assert install(init, sandbox, "--confirm", runner=runner) == 0
     kinds = sorted(_gh_kind(args) for args in runner.gh())
-    assert [kind for kind in kinds if kind != "read"] == ["copy", "issue", "link", "pr"], kinds
+    assert [kind for kind in kinds if kind != "read"] == ["copy", "issue", "link", "login", "pr"], (
+        kinds
+    )
     origin = sandbox.origin
     assert not git("for-each-ref", "refs/heads/main", cwd=origin)
     root = git("rev-parse", "trunk", cwd=origin)
@@ -275,11 +282,11 @@ def test_nothing_to_install(sandbox: Sandbox, capfd: pytest.CaptureFixture[str])
 
 
 def test_rerun_after_merge(sandbox: Sandbox, capfd: pytest.CaptureFixture[str]) -> None:
-    """Scenario: Rerun after the merge — still on the installation branch, with protection
-    active and no agent account, so no post-merge transition writes."""
+    """Scenario: Rerun after the merge — still on the installation branch, with every
+    post-merge state already in place, so no post-merge transition writes."""
     init = load_init()
     _installed(init, sandbox)
-    sandbox.github.required_checks = list(PROCESS_CHECKS)
+    _done_states(sandbox)
     (pull,) = sandbox.github.pulls
     pull["state"] = "MERGED"
     runner = Runner(init, HOST, sandbox.github)
@@ -420,7 +427,7 @@ def test_project_states(
             a for a in runner.gh("api", "graphql") if a[3] == f"query={init.PROJECTS_QUERY}"
         ]
     if mode == "--confirm":
-        assert seen == dict.fromkeys(LABELS, "written") | {"protection": "after-merge"} | {
+        assert seen == dict.fromkeys(LABELS, "written") | AFTER_MERGE | {
             label: "written" if status == "planned" else status for label, status in plan.items()
         }, out
         linked = [p for p in sandbox.github.projects if CONSUMER in p.repositories]
@@ -637,7 +644,7 @@ def test_areas_replace_the_template(sandbox: Sandbox, capfd: pytest.CaptureFixtu
     assert _areas_of(sandbox) == (["Alpha", "Beta Two"], {**BASE_VIEWS, **areas}, 5)
     kinds = sorted(_gh_kind(args) for args in runner.gh())
     writes = [kind for kind in kinds if kind not in {"read", "areas"}]
-    assert writes == ["copy", "issue", "link", "pr"] and "areas" in kinds, kinds
+    assert writes == ["copy", "issue", "link", "login", "pr"] and "areas" in kinds, kinds
     assert transitions(out)["project-areas"] == "written", out
     assert "manual project-areas: " not in out, out
 
@@ -771,6 +778,10 @@ UNREADABLE: dict[str, tuple[str, Callable[[Sandbox], object], list[str]]] = {
 }
 
 
+# The cases whose unreadable state is also a transition's, which the run reports as a conflict.
+CONFLICTS = {"variable-403": "agent-variable", "installation-read": "onboarding-pr"}
+
+
 @pytest.mark.parametrize("case", list(UNREADABLE))
 def test_unreadable_manual_state_is_printed(
     sandbox: Sandbox, capfd: pytest.CaptureFixture[str], case: str
@@ -781,8 +792,11 @@ def test_unreadable_manual_state_is_printed(
     mode, arrange, labels = UNREADABLE[case]
     arrange(sandbox)
     init = load_init()
-    assert install(init, sandbox, mode) == 0
+    code = install(init, sandbox, mode)
     out = capfd.readouterr().out
+    assert code == (2 if case in CONFLICTS else 0), out
+    if case in CONFLICTS:
+        assert f"conflict {CONFLICTS[case]}: cannot read: " in out, out
     manual = _manual_rows(out)
     for label in labels:
         assert "(cannot read: " in _row(manual, label), manual

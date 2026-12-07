@@ -75,8 +75,9 @@ asks for no quality command. The default branch is written only by `onboarding-r
 installation branch is otherwise the only push, and the Project copy and link, step 16's
 secret, step 22's `Area` options and views, the issue, the PR, step 23's variable and secret and
 steps 24-27 the only other GitHub writes. Every `gh` call runs as the person, the onboarding
-issue and PR as the App when its installation reads (ADR 0050 D6). `AGENT_PROCESS_REPOSITORY`
-overrides the process repository; the plan then prints it as its first line.
+issue and PR as the App, without which `onboarding-pr` is a conflict (ADR 0050 D6).
+`AGENT_PROCESS_REPOSITORY` overrides the process repository; the plan then prints it as its
+first line.
 """
 
 from __future__ import annotations
@@ -940,7 +941,7 @@ def _run(
     project, repo = _project_steps(ctx, owner, name, linked)
     planned = any(step.status == "planned" for step in consumer)
     target = _target(ctx, repo)
-    writer, unapprovable = post_merge.onboarding_gh(target, stack)
+    writer, no_app = post_merge.onboarding_gh(target, stack)
     to = onboarding.Target(
         version=ctx.version,
         repo=repo,
@@ -949,7 +950,7 @@ def _run(
         gh=writer,
         gh_json=lambda *args: _gh_json(ctx, *args),
         empty=empty,
-        unapprovable=unapprovable,
+        no_app=no_app,
     )
     post = post_merge.steps(target, to.branch)
     to.after_merge = [step.line for step in post if step.status == "after-merge"]

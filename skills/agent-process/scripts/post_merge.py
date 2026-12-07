@@ -80,16 +80,16 @@ def steps(t: manual.Target, branch: str) -> list[Step]:
     return [_classified(label, run, classify) for label, classify in classifiers]
 
 
-def onboarding_gh(
-    t: manual.Target, stack: ExitStack
-) -> tuple[manual.Read, Callable[[], str | None]]:
-    """The `gh` that opens the onboarding issue and PR, and why the person could not approve
-    that PR (ADR 0050 D6): the App's when its installation reads, its token minted on the first
-    write into a directory `stack` removes, else the person's."""
+def onboarding_gh(t: manual.Target, stack: ExitStack) -> tuple[manual.Read, str | None]:
+    """The App's `gh` for the onboarding issue and PR, its token minted on the first write into
+    a directory `stack` removes, and why the App cannot write them, or None (ADR 0050 D6)."""
     try:
         manual.installation(t)
-    except (manual.NoAgentToken, manual.Unreadable):
-        return t.gh_write, lambda: _unapprovable(t)
+        missing = None
+    except manual.NoAgentToken as exc:
+        missing = str(exc)
+    except manual.Unreadable as exc:
+        missing = f"cannot read: {exc}"
 
     @functools.cache
     def minted() -> Path:
@@ -103,21 +103,7 @@ def onboarding_gh(
     def as_app(*args: str) -> subprocess.CompletedProcess[str]:
         return t.gh_write(*args, env={**identity_env(), "GH_CONFIG_DIR": str(minted())})
 
-    return as_app, lambda: None
-
-
-def _unapprovable(t: manual.Target) -> str | None:
-    """Why the person could not approve their own onboarding PR, or None."""
-    name = json.loads(APPROVAL.read_text(encoding="utf-8"))["name"]
-    try:
-        if activate_protection.named(_Gh(t), t.repo, name) is None:
-            return None
-        reason = f'ruleset "{name}" requires an approval the PR author cannot give'
-    except RuntimeError as exc:
-        reason = f"cannot read: {str(exc).strip()}"
-    except activate_protection.Refusal as exc:
-        reason = str(exc)
-    return f"{reason} -- install the App per {manual.IDENTITY_FIX}"
+    return as_app, missing and f"{missing} -- install the App per {manual.IDENTITY_FIX}"
 
 
 def _repository(t: manual.Target) -> dict[str, Any]:

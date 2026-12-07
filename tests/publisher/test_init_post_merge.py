@@ -19,18 +19,20 @@ from tests.publisher.init_harness import (
     LINE,
     OWNER,
     REPO_NAME,
-    ROOT,
     Runner,
     Sandbox,
     _installed,
     agent_app,
     board_token,
     check_run,
+    git,
     install,
     load_init,
 )
 from tests.publisher.init_reads import (
-    PROCESS_CHECKS,
+    APPROVAL,
+    TEMPLATES,
+    _done_states,
     _gh_kind,
     _manual_rows,
     _pushes,
@@ -63,15 +65,17 @@ def _permissions(permissions: dict[str, str]) -> Callable[[Sandbox], None]:
     return arrange
 
 
+def _no_app_id(sb: Sandbox) -> None:
+    git("config", "--unset-all", "agent-process.app-id", cwd=sb.root)
+
+
+def _no_key(sb: Sandbox) -> None:
+    (sb.home / ".claude" / "agent-process-app.pem").unlink()
+
+
 IDENTITY_PENDING = {
-    "app-id-unset": (
-        lambda init: lambda sb: agent_app(sb, app_id=""),
-        "git config agent-process.app-id is not set",
-    ),
-    "key-missing": (
-        lambda init: lambda sb: agent_app(sb, key=False),
-        "~/.claude/agent-process-app.pem",
-    ),
+    "app-id-unset": (lambda init: _no_app_id, "git config agent-process.app-id is not set"),
+    "key-missing": (lambda init: _no_key, "~/.claude/agent-process-app.pem"),
     "jwt-refused": (lambda init: _refused(init, 401), "refused the App's JWT"),
     "not-installed": (
         lambda init: _refused(init, 404),
@@ -95,8 +99,8 @@ def test_agent_identity_pending_is_manual(
     monkeypatch: pytest.MonkeyPatch,
     case: str,
 ) -> None:
-    """Scenario: Identity pending — each reason of `app_token.installation`, whatever the
-    session's environment."""
+    """Scenarios: Identity pending; Onboarding without the App — each reason of
+    `app_token.installation`, whatever the session's environment."""
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     monkeypatch.delenv("GIT_CONFIG_GLOBAL", raising=False)  # the sandbox's HOME holds it
     monkeypatch.setenv("GH_TOKEN", "person-token")
@@ -104,8 +108,11 @@ def test_agent_identity_pending_is_manual(
     init = load_init()
     arrange, named = IDENTITY_PENDING[case]
     arrange(init)(sandbox)
-    assert install(init, sandbox, "--dry-run") == 0
+    assert install(init, sandbox, "--dry-run") == 2
     printed = capfd.readouterr()
+    (conflict,) = [ln for ln in printed.out.splitlines() if ln.startswith("conflict ")]
+    assert conflict.startswith("conflict onboarding-pr: "), conflict
+    assert named in conflict and IDENTITY_FIX in conflict, conflict
     row = _row(_manual_rows(printed.out), "agent-identity")
     assert "(cannot read: " not in row, row
     assert named in row and IDENTITY_FIX in row, row
@@ -215,8 +222,6 @@ def _board_env(env: dict[str, str] | None) -> bool:
 # --- the post-merge steps (change init-runs-post-merge-steps) ----------------------------
 
 POST_MERGE = ["protection", "agent-variable", "approval-ruleset", "auto-merge"]
-TEMPLATES = ROOT / "skills" / "agent-process" / "templates"
-APPROVAL = json.loads((TEMPLATES / "approval_ruleset.json").read_text(encoding="utf-8"))
 PROCESS_RULESET = json.loads((TEMPLATES / "ruleset.json").read_text(encoding="utf-8"))
 # Words only a post-merge transition's or a Project's `gh` call carries.
 PERSON_CALLS = ("rulesets", "check-runs", "projectsV2", "projectV2", "ProjectV2")
@@ -242,14 +247,6 @@ def _merged(init: ModuleType, sb: Sandbox) -> None:
     pull["state"] = "MERGED"
 
 
-def _done_states(sb: Sandbox) -> None:
-    """Every post-merge state as the post-merge run leaves it."""
-    sb.github.required_checks = list(PROCESS_CHECKS)
-    sb.github.variables["AGENT_BOT"] = SLUG
-    sb.github.rulesets[1000] = {**APPROVAL, "id": 1000, "source_type": "Repository"}
-    sb.github.allow_auto_merge = True
-
-
 def _non_reads(runner: Runner) -> list[str]:
     return sorted(kind for kind in map(_gh_kind, runner.gh()) if kind != "read")
 
@@ -257,29 +254,29 @@ def _non_reads(runner: Runner) -> list[str]:
 def test_post_merge_waits_for_the_merge(
     sandbox: Sandbox, capfd: pytest.CaptureFixture[str]
 ) -> None:
-    """Scenarios: Before the merge; Dry-run (with the App installed). The PR body lists the
-    `after-merge` lines; a rerun that meets the PR open with another list rewrites it."""
+    """Scenarios: Before the merge; Dry-run. The PR body lists the `after-merge` lines; a
+    rerun that meets the PR open with another list rewrites it."""
     init = load_init()
     runner = Runner(init, HOST, sandbox.github)
     assert install(init, sandbox, "--confirm", runner=runner) == 0
-    assert _post_merge(capfd.readouterr().out) == [("after-merge", "protection")]
-    (pull,) = sandbox.github.pulls
-    assert "after-merge protection:" in pull["body"], pull["body"]
-    assert "after-merge agent-variable:" not in pull["body"], pull["body"]
-    agent_app(sandbox)
-    runner.log.clear()
-    assert install(init, sandbox, "--dry-run", runner=runner) == 0
-    assert _post_merge(capfd.readouterr().out) == [("after-merge", label) for label in POST_MERGE]
-    assert _non_reads(runner) == []
-    assert install(init, sandbox, "--confirm", runner=runner) == 0
     out = capfd.readouterr().out
     assert _post_merge(out) == [("after-merge", label) for label in POST_MERGE], out
-    assert _non_reads(runner) == ["login", "pr-edit"]
-    assert pull["body"].startswith(f"Closes #{sandbox.github.issues[0]['number']}"), pull["body"]
+    (pull,) = sandbox.github.pulls
     for label in POST_MERGE:
         assert f"after-merge {label}:" in pull["body"], (label, pull["body"])
     assert SLUG in pull["body"]
     _secret_free(out + pull["body"])
+    sandbox.github.variables["AGENT_BOT"] = SLUG
+    runner.log.clear()
+    assert install(init, sandbox, "--dry-run", runner=runner) == 0
+    out = capfd.readouterr().out
+    assert ("unchanged", "agent-variable") in _post_merge(out), out
+    assert _non_reads(runner) == []
+    assert install(init, sandbox, "--confirm", runner=runner) == 0
+    assert _non_reads(runner) == ["login", "pr-edit"]
+    assert pull["body"].startswith(f"Closes #{sandbox.github.issues[0]['number']}"), pull["body"]
+    assert "after-merge protection:" in pull["body"], pull["body"]
+    assert "after-merge agent-variable:" not in pull["body"], pull["body"]
     runner.log.clear()
     assert install(init, sandbox, "--confirm", runner=runner) == 0
     assert _non_reads(runner) == []
