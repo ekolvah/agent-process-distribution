@@ -22,6 +22,7 @@ from typing import Any, Callable
 
 import pytest
 
+from tests.publisher.app_fakes import TOKEN
 from tests.publisher.init_harness import (
     ATTRIBUTION,
     BASE_VIEWS,
@@ -29,9 +30,11 @@ from tests.publisher.init_harness import (
     CONSUMER_FILES,
     CURRENT,
     HOST,
+    IDENTITY_VARS,
     LABELS,
     MARKETPLACE,
     OWNER,
+    PACKAGE,
     PLUGIN,
     REPO_NAME,
     REVIEW_TOKEN_FILE,
@@ -50,7 +53,9 @@ from tests.publisher.init_harness import (
     fresh_settings,
     git,
     install,
+    line,
     load_init,
+    no_token,
     project_settings,
     review_token_file,
     snapshot,
@@ -142,6 +147,101 @@ def test_install_opens_the_pr(sandbox: Sandbox, capfd: pytest.CaptureFixture[str
     changed = git("diff", "--name-only", f"main..{BRANCH}", cwd=sandbox.origin)
     assert set(changed.splitlines()) == set(init.OPENSPEC_OUTPUT) | CONSUMER_FILES
     assert git("branch", "--show-current", cwd=sandbox.root) == BRANCH
+
+
+# --- who opens the installation PR (change app-opens-the-installation-pr) ---------------
+
+APPROVAL = json.loads((PACKAGE / "templates" / "approval_ruleset.json").read_text(encoding="utf-8"))
+CREATES = (["issue", "create"], ["pr", "create"])
+ONBOARDING_READS = (["issue", "list"], ["pr", "list"])
+
+
+def _onboarding_calls(
+    github: FakeGitHub, commands: tuple[list[str], ...]
+) -> list[dict[str, str] | None]:
+    envs = [env for args, env in github.calls if args[:2] in commands]
+    assert envs, github.calls
+    return envs
+
+
+def _as_person(env: dict[str, str] | None) -> bool:
+    return env is not None and not [name for name in IDENTITY_VARS if name in env]
+
+
+def test_app_opens_the_pr_from_another_session(
+    sandbox: Sandbox, capfd: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Scenario: Upgrade from another session."""
+    sentinel = "ghp_person_session_sentinel"
+    monkeypatch.delenv("GH_CONFIG_DIR", raising=False)
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    monkeypatch.setenv("GH_TOKEN", sentinel)
+    agent_app(sandbox)
+    init = load_init()
+    runner = Runner(init, HOST, sandbox.github)
+    assert install(init, sandbox, "--confirm", runner=runner) == 0
+    printed = capfd.readouterr()
+    github = sandbox.github
+    assert len(github.issues) == 1 and len(github.pulls) == 1
+    directories = set()
+    for env in _onboarding_calls(github, CREATES):
+        assert env is not None and not {"GH_TOKEN", "GITHUB_TOKEN"} & set(env), env
+        directories.add(env["GH_CONFIG_DIR"])
+    (directory,) = directories
+    assert github.logins == {directory: TOKEN}
+    assert not Path(directory).exists()
+    assert all(map(_as_person, _onboarding_calls(github, ONBOARDING_READS)))
+    no_token(runner, TOKEN, printed.out, printed.err)
+    no_token(runner, sentinel, printed.out, printed.err)
+
+
+def test_first_install_opens_the_pr_as_the_person(
+    sandbox: Sandbox, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Scenario: First install without the App."""
+    monkeypatch.setenv("GH_CONFIG_DIR", str(sandbox.home / "agent-gh"))
+    init = load_init()
+    assert install(init, sandbox, "--confirm") == 0
+    github = sandbox.github
+    assert len(github.issues) == 1 and len(github.pulls) == 1
+    assert all(map(_as_person, _onboarding_calls(github, CREATES)))
+    assert not github.logins
+
+
+UNAPPROVABLE: dict[str, tuple[Callable[[FakeGitHub], None], str]] = {
+    "ruleset": (
+        lambda github: github.rulesets.update(
+            {1000: {**APPROVAL, "id": 1000, "source_type": "Repository"}}
+        ),
+        APPROVAL["name"],
+    ),
+    "unreadable": (lambda github: github.faults.update({"rulesets-read": "1"}), "cannot read"),
+    "refusal": (
+        lambda github: github.rulesets.update(
+            {i: {**APPROVAL, "id": i, "source_type": "Repository"} for i in (1000, 1001)}
+        ),
+        "rulesets named",
+    ),
+}
+
+
+@pytest.mark.parametrize("mode", ["--dry-run", "--confirm"])
+@pytest.mark.parametrize("case", list(UNAPPROVABLE))
+def test_approval_ruleset_without_the_app_is_a_conflict(
+    sandbox: Sandbox, capfd: pytest.CaptureFixture[str], mode: str, case: str
+) -> None:
+    """Scenario: Approval ruleset without the App."""
+    arrange, reason = UNAPPROVABLE[case]
+    arrange(sandbox.github)
+    init = load_init()
+    runner = Runner(init, HOST, sandbox.github)
+    before = sandbox.github.state(), _git_state(sandbox), snapshot(sandbox.root)
+    assert install(init, sandbox, mode, runner=runner) == 2
+    shown = line(capfd.readouterr().out, "onboarding-pr")
+    assert shown.startswith("conflict onboarding-pr: "), shown
+    assert reason in shown and "Install's Prepare" in shown, shown
+    assert {_gh_kind(args) for args in runner.gh()} == {"read"}
+    assert (sandbox.github.state(), _git_state(sandbox), snapshot(sandbox.root)) == before
 
 
 def test_repository_with_no_commits(sandbox: Sandbox, capfd: pytest.CaptureFixture[str]) -> None:

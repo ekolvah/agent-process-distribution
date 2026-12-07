@@ -20,6 +20,7 @@ class PostMergeGitHub:
     callers: bool
     check_runs: list[dict[str, Any]]
     default_branch: str
+    faults: dict[str, str]
     pulls: list[dict[str, Any]]
     rulesets: dict[int, dict[str, Any]]
 
@@ -77,6 +78,8 @@ class PostMergeGitHub:
             method, endpoint = args[args.index("-X") + 1 : args.index("-X") + 3]
         if (method, endpoint) == ("GET", f"{repo}/rulesets"):
             assert "--paginate" in args and "--slurp" in args, args
+            if "rulesets-read" in self.faults:
+                return h._done(args, code=1, err="gh: Not Found (HTTP 404)\n")
             keys = ("id", "name", "source_type")
             return h._done(args, [[{key: r[key] for key in keys} for r in self.rulesets.values()]])
         if method in {"POST", "PUT"} and endpoint.startswith(f"{repo}/rulesets"):
