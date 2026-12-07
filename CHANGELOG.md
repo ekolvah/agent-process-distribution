@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.35.0](https://github.com/ekolvah/agent-process-distribution/compare/v3.34.3...v3.35.0) (2026-12-07)
+
+
+### Features
+
+* agent-acts-as-a-github-app ([#537](https://github.com/ekolvah/agent-process-distribution/issues/537)) ([97780fb](https://github.com/ekolvah/agent-process-distribution/commit/97780fb6882962725d6546a166787fe624417a7a))
+
+
+### Bug Fixes
+
+* review-admits-the-agent-account ([#535](https://github.com/ekolvah/agent-process-distribution/issues/535)) ([933524f](https://github.com/ekolvah/agent-process-distribution/commit/933524ffd0b1cb14acf9bdf100a7d648ac8546a1))
+
 ## [3.34.3](https://github.com/ekolvah/agent-process-distribution/compare/v3.34.2...v3.34.3) (2026-12-01)
 
 

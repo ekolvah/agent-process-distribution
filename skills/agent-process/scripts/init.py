@@ -104,7 +104,7 @@ import readings_setup
 from set_status import person_env
 from steps import InstallError, Step, run
 
-VERSION = "3.34.3"  # x-release-please-version
+VERSION = "3.35.0"  # x-release-please-version
 REPOSITORY = "https://github.com/ekolvah/agent-process-distribution.git"
 REPOSITORY_ENV = "AGENT_PROCESS_REPOSITORY"
 GITHUB_REPO = "ekolvah/agent-process-distribution"
