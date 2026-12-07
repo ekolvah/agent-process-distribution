@@ -90,10 +90,12 @@ import string
 import subprocess
 import sys
 import tempfile
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+import activate_protection
 import app_token
 import manual
 import onboarding
@@ -101,7 +103,7 @@ import post_merge
 import project_areas
 import quality
 import readings_setup
-from set_status import person_env
+from set_status import identity_env, person_env
 from steps import InstallError, Step, run
 
 VERSION = "3.35.0"  # x-release-please-version
@@ -662,8 +664,8 @@ def _consumer_steps(ctx: Context, repo: str) -> list[Step]:
     ]
 
 
-def _gh_json(ctx: Context, *args: str, session: bool = False) -> Any:
-    done = ctx.call("gh", *args, cwd=ctx.root, env=None if session else person_env())
+def _gh_json(ctx: Context, *args: str) -> Any:
+    done = ctx.call("gh", *args, cwd=ctx.root, env=person_env())
     if done.stdout is None:
         raise InstallError(f"`gh {args[0]} {args[1]}` output not captured")
     try:
@@ -801,8 +803,8 @@ def _target(ctx: Context, repo: str) -> manual.Target:
         repo=repo,
         root=ctx.root,
         home=ctx.home,
-        gh=lambda *args, env=None: ctx.call(
-            "gh", *args, cwd=ctx.root, env=env or person, check=False
+        gh=lambda *args, env=None, input=None: ctx.call(
+            "gh", *args, cwd=ctx.root, env=env or person, check=False, input=input
         ),
         gh_write=lambda *args, input=None: ctx.call(
             "gh", *args, cwd=ctx.root, input=input, env=person
@@ -816,6 +818,48 @@ def _target(ctx: Context, repo: str) -> manual.Target:
         pre_commit=ctx.which("pre-commit"),
         app=ctx.app,
     )
+
+
+def _onboarding_gh(
+    ctx: Context, target: manual.Target, stack: ExitStack
+) -> tuple[Callable[..., subprocess.CompletedProcess[str]], str | None]:
+    """The `gh` that opens the onboarding issue and PR, and why the person could not approve
+    that PR (ADR 0050 D6): the App's when its installation reads, else the person's."""
+    try:
+        manual.installation(target)
+    except (manual.NoAgentToken, manual.Unreadable):
+        person = person_env()
+        return (lambda *args: ctx.call("gh", *args, cwd=ctx.root, env=person)), _unapprovable(
+            target
+        )
+    directory: list[Path] = []
+
+    def as_app(*args: str) -> subprocess.CompletedProcess[str]:
+        if not directory:
+            path = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+            try:
+                app_token.login(manual.commands(target), target.home, target.app, path)
+            except (manual.NoAgentToken, manual.Unreadable) as exc:
+                raise InstallError(f"the App's token for the onboarding PR: {exc}") from None
+            directory.append(path)
+        env = {**identity_env(), "GH_CONFIG_DIR": str(directory[0])}
+        return ctx.call("gh", *args, cwd=ctx.root, env=env)
+
+    return as_app, None
+
+
+def _unapprovable(t: manual.Target) -> str | None:
+    """Why the person could not approve their own onboarding PR, or None."""
+    name = json.loads(post_merge.APPROVAL.read_text(encoding="utf-8"))["name"]
+    try:
+        if activate_protection.named(post_merge._Gh(t), t.repo, name) is None:
+            return None
+        reason = f'ruleset "{name}" requires an approval the PR author cannot give'
+    except RuntimeError as exc:
+        reason = f"cannot read: {str(exc).strip()}"
+    except activate_protection.Refusal as exc:
+        reason = str(exc)
+    return f"{reason} -- install the App per {manual.IDENTITY_FIX}"
 
 
 def _pre_push_step(ctx: Context, repo: str) -> list[Step]:
@@ -901,14 +945,19 @@ def install(argv: list[str], host: Host) -> int:
         app=host.app,
     )
     try:
-        return _run(ctx, args, argv, host.on_write)
+        with ExitStack() as stack:
+            return _run(ctx, args, argv, host.on_write, stack)
     except InstallError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
 
 def _run(
-    ctx: Context, args: argparse.Namespace, argv: list[str], on_write: Callable[[str], None]
+    ctx: Context,
+    args: argparse.Namespace,
+    argv: list[str],
+    on_write: Callable[[str], None],
+    stack: ExitStack,
 ) -> int:
     if args.version != VERSION:
         if args.confirm:
@@ -933,16 +982,18 @@ def _run(
         default = _settings_default(ctx, owner, name)
     project, repo = _project_steps(ctx, owner, name, linked)
     planned = any(step.status == "planned" for step in consumer)
+    target = _target(ctx, repo)
+    writer, unapprovable = _onboarding_gh(ctx, target, stack)
     to = onboarding.Target(
         version=ctx.version,
         repo=repo,
         default=default,
         git=lambda *args, check=True: ctx.git("-C", str(ctx.root), *args, check=check),
-        gh=lambda *args: ctx.call("gh", *args, cwd=ctx.root),
-        gh_json=lambda *args: _gh_json(ctx, *args, session=True),
+        gh=writer,
+        gh_json=lambda *args: _gh_json(ctx, *args),
         empty=empty,
+        unapprovable=unapprovable,
     )
-    target = _target(ctx, repo)
     post = post_merge.steps(target, to.branch)
     to.after_merge = [step.line for step in post if step.status == "after-merge"]
     before, after = onboarding.plan(to, planned)

@@ -274,7 +274,7 @@ def test_post_merge_waits_for_the_merge(
     assert install(init, sandbox, "--confirm", runner=runner) == 0
     out = capfd.readouterr().out
     assert _post_merge(out) == [("after-merge", label) for label in POST_MERGE], out
-    assert _non_reads(runner) == ["pr-edit"]
+    assert _non_reads(runner) == ["login", "pr-edit"]
     assert pull["body"].startswith(f"Closes #{sandbox.github.issues[0]['number']}"), pull["body"]
     for label in POST_MERGE:
         assert f"after-merge {label}:" in pull["body"], (label, pull["body"])

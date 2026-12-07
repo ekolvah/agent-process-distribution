@@ -262,15 +262,20 @@ def _identity_pending(t: Target) -> str | None:
     return None
 
 
-def installation(t: Target) -> app_token.Installation:
-    """`app_token.installation` over the target's `git` and `gh`."""
+def commands(t: Target) -> app_token.Commands:
+    """`app_token.Commands` over the target's `git` and `gh`."""
 
     def run(
         program: str, *args: str, env: dict[str, str] | None = None, input: str | None = None
     ) -> subprocess.CompletedProcess[str]:
-        return t.git(*args) if program == "git" else t.gh(*args, env=env)
+        return t.git(*args) if program == "git" else t.gh(*args, env=env, input=input)
 
-    return app_token.installation(run, t.home, t.app)
+    return run
+
+
+def installation(t: Target) -> app_token.Installation:
+    """`app_token.installation` over the target's `git` and `gh`."""
+    return app_token.installation(commands(t), t.home, t.app)
 
 
 def _board_row(t: Target) -> list[str]:

@@ -195,16 +195,23 @@ def _compact(value: Any) -> str:
     return json.dumps(value, separators=(",", ":"))
 
 
+def named(gh: Gh, repo: str, name: str) -> dict[str, Any] | None:
+    """The repository's own ruleset called `name`, or None; `Refusal` when several, or one not
+    the repository's, carry that name."""
+    # Every page: a ruleset of that name past the first page must not look absent (create).
+    pages = _json(gh, ["gh", "api", "--paginate", "--slurp", f"repos/{repo}/rulesets"])
+    found = [r for page in pages for r in page if r.get("name") == name]
+    if len(found) > 1 or (found and found[0].get("source_type") != "Repository"):
+        listed = ", ".join(f"{r.get('id')} {r.get('source_type')}" for r in found)
+        raise Refusal(f'conflict: rulesets named "{name}": {listed}')
+    return found[0] if found else None
+
+
 def plan(gh: Gh, repo: str, want: dict[str, Any]) -> tuple[str, int | None, list[str]]:
     """`create`, `update` or `unchanged`, the ruleset id, and the lines to print."""
     name = want["name"]
-    # Every page: a ruleset of that name past the first page must not look absent (create).
-    pages = _json(gh, ["gh", "api", "--paginate", "--slurp", f"repos/{repo}/rulesets"])
-    named = [r for page in pages for r in page if r.get("name") == name]
-    if len(named) > 1 or (named and named[0].get("source_type") != "Repository"):
-        listed = ", ".join(f"{r.get('id')} {r.get('source_type')}" for r in named)
-        raise Refusal(f'conflict: rulesets named "{name}": {listed}')
-    if not named:
+    existing = named(gh, repo, name)
+    if existing is None:
         return (
             "create",
             None,
@@ -213,7 +220,7 @@ def plan(gh: Gh, repo: str, want: dict[str, Any]) -> tuple[str, int | None, list
                 f"rollback: gh api -X DELETE repos/{repo}/rulesets/<id printed by the write>",
             ],
         )
-    ruleset_id = int(named[0]["id"])
+    ruleset_id = int(existing["id"])
     live = _json(gh, ["gh", "api", f"repos/{repo}/rulesets/{ruleset_id}"])
     have, need = owned_fields(live, want), owned_fields(want, want)
     diffs = [

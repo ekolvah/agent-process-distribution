@@ -10,9 +10,9 @@
 
 ## 2. Identity of the onboarding calls
 
-- [ ] 2.1 Extract `activate_protection.named(gh, repo, name)` from `plan` and the `Commands` adapter from `manual.installation`; verify `python -m pytest tests/publisher/test_activate_protection.py -q`
-- [ ] 2.2 In `init.py` drop `_gh_json`'s `session`, read the installation once in `_run`, and bind `onboarding.Target.gh` to the App's writer (lazy `app_token.login` into a `TemporaryDirectory` held by an `ExitStack` without `ignore_cleanup_errors`, a failed mint an `InstallError`) or to `person_env()` (design D1, D2); verify `python -m pytest tests/publisher/test_init_remote.py -q`
-- [ ] 2.3 Add `onboarding.Target.unapprovable`, set by `_run` from `named` when the installation does not read (a `Refusal` or unreadable list is a reason too, followed by the Prepare remedy), and make `_pr_step` return `conflict` with it where it would plan (design D3); verify `python -m pytest tests/publisher/test_init_remote.py tests/publisher/test_init_conflicts.py tests/publisher/test_init_post_merge.py -q`, then commit group 2 with its ticks
+- [x] 2.1 Extract `activate_protection.named(gh, repo, name)` from `plan` and the `Commands` adapter from `manual.installation`; verify `python -m pytest tests/publisher/test_activate_protection.py -q`
+- [x] 2.2 In `init.py` drop `_gh_json`'s `session`, read the installation once in `_run`, and bind `onboarding.Target.gh` to the App's writer (lazy `app_token.login` into a `TemporaryDirectory` held by an `ExitStack` without `ignore_cleanup_errors`, a failed mint an `InstallError`) or to `person_env()` (design D1, D2); verify `python -m pytest tests/publisher/test_init_remote.py -q`
+- [x] 2.3 Add `onboarding.Target.unapprovable`, set by `_run` from `named` when the installation does not read (a `Refusal` or unreadable list is a reason too, followed by the Prepare remedy), and make `_pr_step` return `conflict` with it where it would plan (design D3); verify `python -m pytest tests/publisher/test_init_remote.py tests/publisher/test_init_conflicts.py tests/publisher/test_init_post_merge.py -q`, then commit group 2 with its ticks
 
 ## 3. Docs
 

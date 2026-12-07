@@ -41,8 +41,9 @@ def _post_merge_write(args: list[str]) -> str | None:
 
 
 def _gh_kind(args: list[str]) -> str:
-    """`read`, `copy`, `link`, `issue`, `pr`, `areas`, or a post-merge write: `ruleset`,
-    `variable`, `auto-merge`, `pr-edit`; any other
+    """`read`, `copy`, `link`, `issue`, `pr`, `areas`, `login` (the App's token minted for the
+    onboarding writes), or a post-merge write: `ruleset`, `variable`, `auto-merge`, `pr-edit`;
+    any other
     `gh` command fails the test."""
     reads = (
         ["repo", "view"],
@@ -69,6 +70,7 @@ def _gh_kind(args: list[str]) -> str:
         ("issue", "create"): "issue",
         ("pr", "create"): "pr",
         ("pr", "edit"): "pr-edit",
+        ("auth", "login"): "login",
         ("repo", "edit"): "auto-merge",
         ("variable", "set"): "variable",
     }
