@@ -82,6 +82,7 @@ then prints it as its first line.
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
 import re
@@ -822,30 +823,28 @@ def _target(ctx: Context, repo: str) -> manual.Target:
 
 def _onboarding_gh(
     ctx: Context, target: manual.Target, stack: ExitStack
-) -> tuple[Callable[..., subprocess.CompletedProcess[str]], str | None]:
+) -> tuple[Callable[..., subprocess.CompletedProcess[str]], Callable[[], str | None]]:
     """The `gh` that opens the onboarding issue and PR, and why the person could not approve
     that PR (ADR 0050 D6): the App's when its installation reads, else the person's."""
     try:
         manual.installation(target)
     except (manual.NoAgentToken, manual.Unreadable):
-        person = person_env()
-        return (lambda *args: ctx.call("gh", *args, cwd=ctx.root, env=person)), _unapprovable(
-            target
-        )
-    directory: list[Path] = []
+        return target.gh_write, lambda: _unapprovable(target)
+
+    @functools.cache
+    def minted() -> Path:
+        path = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        try:
+            app_token.login(manual.commands(target), target.home, target.app, path)
+        except (manual.NoAgentToken, manual.Unreadable) as exc:
+            raise InstallError(f"the App's token for the onboarding PR: {exc}") from None
+        return path
 
     def as_app(*args: str) -> subprocess.CompletedProcess[str]:
-        if not directory:
-            path = Path(stack.enter_context(tempfile.TemporaryDirectory()))
-            try:
-                app_token.login(manual.commands(target), target.home, target.app, path)
-            except (manual.NoAgentToken, manual.Unreadable) as exc:
-                raise InstallError(f"the App's token for the onboarding PR: {exc}") from None
-            directory.append(path)
-        env = {**identity_env(), "GH_CONFIG_DIR": str(directory[0])}
+        env = {**identity_env(), "GH_CONFIG_DIR": str(minted())}
         return ctx.call("gh", *args, cwd=ctx.root, env=env)
 
-    return as_app, None
+    return as_app, lambda: None
 
 
 def _unapprovable(t: manual.Target) -> str | None:

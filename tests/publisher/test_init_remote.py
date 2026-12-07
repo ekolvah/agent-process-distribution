@@ -165,7 +165,7 @@ def _onboarding_calls(
 
 
 def _as_person(env: dict[str, str] | None) -> bool:
-    return env is not None and not [name for name in IDENTITY_VARS if name in env]
+    return env is not None and set(IDENTITY_VARS).isdisjoint(env)
 
 
 def test_app_opens_the_pr_from_another_session(
@@ -208,20 +208,16 @@ def test_first_install_opens_the_pr_as_the_person(
     assert not github.logins
 
 
+def _approval_rulesets(*ids: int) -> Callable[[FakeGitHub], None]:
+    return lambda github: github.rulesets.update(
+        {i: {**APPROVAL, "id": i, "source_type": "Repository"} for i in ids}
+    )
+
+
 UNAPPROVABLE: dict[str, tuple[Callable[[FakeGitHub], None], str]] = {
-    "ruleset": (
-        lambda github: github.rulesets.update(
-            {1000: {**APPROVAL, "id": 1000, "source_type": "Repository"}}
-        ),
-        APPROVAL["name"],
-    ),
+    "ruleset": (_approval_rulesets(1000), APPROVAL["name"]),
     "unreadable": (lambda github: github.faults.update({"rulesets-read": "1"}), "cannot read"),
-    "refusal": (
-        lambda github: github.rulesets.update(
-            {i: {**APPROVAL, "id": i, "source_type": "Repository"} for i in (1000, 1001)}
-        ),
-        "rulesets named",
-    ),
+    "refusal": (_approval_rulesets(1000, 1001), "rulesets named"),
 }
 
 

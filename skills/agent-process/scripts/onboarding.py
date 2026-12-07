@@ -22,7 +22,7 @@ class Target:
     consumer's root, `gh` checks its exit code, `gh_json` parses its output — the issue the
     PR closes once that is known, whether `origin` has no commits yet, the `after-merge`
     lines its body lists as what the merge authorizes, and why the person could not approve
-    the PR `init` would open (`unapprovable`)."""
+    the PR `init` would open (`unapprovable`, asked only when it would)."""
 
     version: str
     repo: str
@@ -33,7 +33,7 @@ class Target:
     issue: int | None = None
     empty: bool = False
     after_merge: list[str] = field(default_factory=list)
-    unapprovable: str | None = None
+    unapprovable: Callable[[], str | None] = lambda: None
 
     @property
     def body(self) -> str:
@@ -263,8 +263,9 @@ def _pr_step(to: Target, pulls: list[dict[str, Any]]) -> Step:
     opened = [pull for pull in pulls if pull.get("state") == "OPEN"]
     if opened:
         return _body_step(to, opened[0])
-    if to.unapprovable:
-        return Step("onboarding-pr", "conflict", to.unapprovable)
+    reason = to.unapprovable()
+    if reason:
+        return Step("onboarding-pr", "conflict", reason)
     step = Step("onboarding-pr", "planned", f"{to.branch} -> {to.default}, closing the issue")
 
     def open_pr() -> bool:
