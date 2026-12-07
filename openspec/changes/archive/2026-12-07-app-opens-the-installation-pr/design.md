@@ -11,9 +11,8 @@ through `manual.installation`.
 
 ## Goals / Non-Goals
 
-**Goals:** the installation and upgrade PRs are the App's whenever its installation reads,
-from any session, so the person's approval merges them. A run that would open a PR nobody can
-approve stops before it writes.
+**Goals:** the installation and upgrade PRs are the App's, from any session, so the person's
+approval merges them. A run without the App stops before it writes.
 
 **Non-Goals:** re-authoring a PR a person already opened under an approval ruleset (close it,
 delete the branch, rerun). The App approving the person's PR, the v3.35.0 workaround: the
@@ -37,7 +36,7 @@ agent's approval would stand in for the person's review (ADR 0050 D2).
 
 - **D1 — explicit identity for every onboarding call.** `_gh_json` loses `session`, so the
   onboarding reads run as `person_env()` like every other read. `init` binds `onboarding.Target.gh`
-  to a writer: the App's when the installation read, else `person_env()`. `onboarding.py` keeps
+  to the App's writer. `onboarding.py` keeps
   its runners; only `init.py` chooses the identity, so a stale `GH_CONFIG_DIR` from another
   project can no longer pick the author silently (§IV).
   *Alternative:* keep the session's identity and print a `conflict` when the active account is
@@ -53,17 +52,17 @@ agent's approval would stand in for the person's review (ADR 0050 D2).
   resumes from observed state.
   *Alternative:* `login(found=...)` to skip its own installation read. Rejected: it edits
   `app_token`, which `tls-verifies-a-partial-chain` also edits, to save one GET.
-- **D3 — conflict instead of an unmergeable PR.** When the installation does not read, `_run`
-  looks the approval ruleset up by name with `activate_protection.named(gh, repo, name)`,
-  extracted from `activate_protection.plan`, the name taken from `post_merge.APPROVAL`. The
-  reason (the ruleset exists; `cannot read: ...`; or the `Refusal` `named` raises for duplicate or
-  non-repository rulesets of that name), followed by the remedy (install the App per Install's
-  Prepare), goes to `onboarding.Target.unapprovable`,
-  and `_pr_step` turns a step that would be `planned` into `conflict` with it. *Init fails
-  closed* then exits 2 before the first write. An open PR whose body is `unchanged` stays
-  `unchanged`.
-- ADR 0050 D6 is amended in place: `init` opens the installation and upgrade PRs as the App when
-  its installation reads, otherwise as the person.
+- **D3 — the App is required.** Install's Prepare installs the App before the first `init`, and
+  without it the process cannot run: once the approval ruleset exists, every PR the person
+  authors is one nobody can approve. So when the installation does not read, its reason,
+  followed by Install's Prepare, goes to `onboarding.Target.no_app`, and `_pr_step` returns
+  `conflict` with it whatever the PR's state. *Init fails closed* then exits 2 before the first
+  write, in a dry-run too.
+  *Alternative:* open the PR as the person while no approval ruleset exists (a first install)
+  and conflict only once it does. Rejected: a second path, a ruleset read and its failure
+  modes, for a run that Prepare already rules out.
+- ADR 0050 D6 is amended in place: `init` opens the installation and upgrade PRs as the App, and
+  without it stops with a `conflict`.
 
 **Lost proofs:** none. The session's identity never proved who authored the PR.
 
@@ -72,5 +71,6 @@ agent's approval would stand in for the person's review (ADR 0050 D2).
 - A confirmed run that writes onboarding mints one more token (expires within an hour, its
   directory removed at exit). The mint shares `app_token`'s TLS path, so the partial-chain
   defect also hits it, visibly (D2).
+- A consumer without the App cannot upgrade until the App is installed (D3).
 - The conflict carries its remedy, so SKILL.md's Install text is unchanged.
 - Migration: none; the next upgrade of each consumer takes the new path. Rollback: revert.

@@ -21,12 +21,12 @@ carry no App configuration directory.
 
 ## What Changes
 
-- When the App's installation on the repository reads, `init` mints a token narrowed to the
-  repository into a directory of its own run and opens the onboarding issue and the
-  installation PR as the App, from any session. Otherwise it opens them as the person, never
-  with the inherited identity.
-- When the installation does not read and `agent-process person approves` exists, a planned
-  `onboarding-pr` is `conflict` naming the App install, and the run exits 2 before any write.
+- `init` mints a token narrowed to the repository into a directory of its own run and opens
+  the onboarding issue and the installation PR as the App, from any session, never with the
+  inherited identity.
+- When the App's installation does not read, `onboarding-pr` is `conflict` naming the reason
+  and Install's Prepare, and the run exits 2 before any write: without the App nobody can
+  approve the PR once the approval ruleset exists.
 - ADR 0050 D6 is amended accordingly.
 
 ## Capabilities
@@ -41,9 +41,8 @@ carry no App configuration directory.
 
 - Edited: `skills/agent-process/scripts/init.py` (onboarding identity, the single installation
   read, the lazy mint, the conflict input, the docstring), `skills/agent-process/scripts/onboarding.py`
-  (`Target.unapprovable`, the `onboarding-pr` conflict), `skills/agent-process/scripts/manual.py` (the `Commands`
-  adapter extracted from `installation`), `skills/agent-process/scripts/activate_protection.py`
-  (`named` extracted from `plan`),
+  (`Target.no_app`, the `onboarding-pr` conflict), `skills/agent-process/scripts/manual.py` (the `Commands`
+  adapter extracted from `installation`),
   `.agent-process/docs/adr/0050-the-agent-acts-as-a-github-app.md` (D6),
   `tests/publisher/init_harness.py` (`gh auth login` handler), `tests/publisher/test_init_remote.py`
   (the scenarios).

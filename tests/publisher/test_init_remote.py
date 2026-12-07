@@ -34,7 +34,6 @@ from tests.publisher.init_harness import (
     LABELS,
     MARKETPLACE,
     OWNER,
-    PACKAGE,
     PLUGIN,
     REPO_NAME,
     REVIEW_TOKEN_FILE,
@@ -151,7 +150,6 @@ def test_install_opens_the_pr(sandbox: Sandbox, capfd: pytest.CaptureFixture[str
 
 # --- who opens the installation PR (change app-opens-the-installation-pr) ---------------
 
-APPROVAL = json.loads((PACKAGE / "templates" / "approval_ruleset.json").read_text(encoding="utf-8"))
 CREATES = (["issue", "create"], ["pr", "create"])
 ONBOARDING_READS = (["issue", "list"], ["pr", "list"])
 
@@ -195,48 +193,25 @@ def test_app_opens_the_pr_from_another_session(
     no_token(runner, sentinel, printed.out, printed.err)
 
 
-def test_first_install_opens_the_pr_as_the_person(
-    sandbox: Sandbox, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Scenario: First install without the App."""
-    monkeypatch.setenv("GH_CONFIG_DIR", str(sandbox.home / "agent-gh"))
-    init = load_init()
-    assert install(init, sandbox, "--confirm") == 0
-    github = sandbox.github
-    assert len(github.issues) == 1 and len(github.pulls) == 1
-    assert all(map(_as_person, _onboarding_calls(github, CREATES)))
-    assert not github.logins
-
-
-def _approval_rulesets(*ids: int) -> Callable[[FakeGitHub], None]:
-    return lambda github: github.rulesets.update(
-        {i: {**APPROVAL, "id": i, "source_type": "Repository"} for i in ids}
-    )
-
-
-UNAPPROVABLE: dict[str, tuple[Callable[[FakeGitHub], None], str]] = {
-    "ruleset": (_approval_rulesets(1000), APPROVAL["name"]),
-    "unreadable": (lambda github: github.faults.update({"rulesets-read": "1"}), "cannot read"),
-    "refusal": (_approval_rulesets(1000, 1001), "rulesets named"),
-}
+def _no_app(sb: Sandbox) -> None:
+    subprocess.run(["git", "config", "--unset-all", "agent-process.app-id"], cwd=sb.root, check=False)
 
 
 @pytest.mark.parametrize("mode", ["--dry-run", "--confirm"])
-@pytest.mark.parametrize("case", list(UNAPPROVABLE))
-def test_approval_ruleset_without_the_app_is_a_conflict(
-    sandbox: Sandbox, capfd: pytest.CaptureFixture[str], mode: str, case: str
+def test_onboarding_without_the_app_is_a_conflict(
+    sandbox: Sandbox, capfd: pytest.CaptureFixture[str], mode: str
 ) -> None:
-    """Scenario: Approval ruleset without the App."""
-    arrange, reason = UNAPPROVABLE[case]
-    arrange(sandbox.github)
+    """Scenario: Onboarding without the App."""
+    _no_app(sandbox)
     init = load_init()
     runner = Runner(init, HOST, sandbox.github)
     before = sandbox.github.state(), _git_state(sandbox), snapshot(sandbox.root)
     assert install(init, sandbox, mode, runner=runner) == 2
     shown = line(capfd.readouterr().out, "onboarding-pr")
     assert shown.startswith("conflict onboarding-pr: "), shown
-    assert reason in shown and "Install's Prepare" in shown, shown
+    assert "agent-process.app-id is not set" in shown and "Install's Prepare" in shown, shown
     assert {_gh_kind(args) for args in runner.gh()} == {"read"}
+    assert not sandbox.github.logins
     assert (sandbox.github.state(), _git_state(sandbox), snapshot(sandbox.root)) == before
 
 
