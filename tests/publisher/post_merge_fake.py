@@ -1,6 +1,7 @@
 """The post-merge endpoints of the installer tests' `FakeGitHub` (change
 init-runs-post-merge-steps): auto-merge, the PR read and body edit, the
-`activate_protection` preflight, rulesets and check runs."""
+`activate_protection` preflight, rulesets and check runs; `faults["rulesets-read"]` makes
+the rulesets list fail."""
 
 from __future__ import annotations
 

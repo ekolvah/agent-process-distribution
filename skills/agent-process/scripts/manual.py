@@ -91,8 +91,8 @@ class Target:
     return a completion whatever its exit code. `source` is the process repository whose
     `marketplace` and `plugin` the machine should follow; `template` is the template Project's
     owner and number; `pre_commit` is the `pre-commit` on PATH, if any. `gh_write` is a `gh`
-    write that raises `InstallError` on a non-zero exit; `grafana` opens a stack by URL and
-    token; `app` reaches the agent's GitHub App."""
+    write, run with its `env` when it names one, that raises `InstallError` on a non-zero exit;
+    `grafana` opens a stack by URL and token; `app` reaches the agent's GitHub App."""
 
     repo: str
     root: Path

@@ -74,15 +74,14 @@ status line before the `manual` rows says so, as a state, not an action: the ins
 asks for no quality command. The default branch is written only by `onboarding-root`: the
 installation branch is otherwise the only push, and the Project copy and link, step 16's
 secret, step 22's `Area` options and views, the issue, the PR, step 23's variable and secret and
-steps 24-27 the only other GitHub writes. Every `gh` call runs as the person, but the onboarding
-issue and PR, which run as the App when its installation reads (ADR 0050 D6). `AGENT_PROCESS_REPOSITORY` overrides the process repository; the plan
-then prints it as its first line.
+steps 24-27 the only other GitHub writes. Every `gh` call runs as the person, the onboarding
+issue and PR as the App when its installation reads (ADR 0050 D6). `AGENT_PROCESS_REPOSITORY`
+overrides the process repository; the plan then prints it as its first line.
 """
 
 from __future__ import annotations
 
 import argparse
-import functools
 import json
 import os
 import re
@@ -96,7 +95,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-import activate_protection
 import app_token
 import manual
 import onboarding
@@ -104,8 +102,8 @@ import post_merge
 import project_areas
 import quality
 import readings_setup
-from set_status import identity_env, person_env
-from steps import InstallError, Step, run
+from set_status import person_env
+from steps import InstallError, Step, perform, run
 
 VERSION = "3.35.0"  # x-release-please-version
 REPOSITORY = "https://github.com/ekolvah/agent-process-distribution.git"
@@ -807,8 +805,8 @@ def _target(ctx: Context, repo: str) -> manual.Target:
         gh=lambda *args, env=None, input=None: ctx.call(
             "gh", *args, cwd=ctx.root, env=env or person, check=False, input=input
         ),
-        gh_write=lambda *args, input=None: ctx.call(
-            "gh", *args, cwd=ctx.root, input=input, env=person
+        gh_write=lambda *args, input=None, env=person: ctx.call(
+            "gh", *args, cwd=ctx.root, input=input, env=env
         ),
         grafana=ctx.grafana,
         git=lambda *args: ctx.git("-C", str(ctx.root), *args, check=False),
@@ -819,46 +817,6 @@ def _target(ctx: Context, repo: str) -> manual.Target:
         pre_commit=ctx.which("pre-commit"),
         app=ctx.app,
     )
-
-
-def _onboarding_gh(
-    ctx: Context, target: manual.Target, stack: ExitStack
-) -> tuple[Callable[..., subprocess.CompletedProcess[str]], Callable[[], str | None]]:
-    """The `gh` that opens the onboarding issue and PR, and why the person could not approve
-    that PR (ADR 0050 D6): the App's when its installation reads, else the person's."""
-    try:
-        manual.installation(target)
-    except (manual.NoAgentToken, manual.Unreadable):
-        return target.gh_write, lambda: _unapprovable(target)
-
-    @functools.cache
-    def minted() -> Path:
-        path = Path(stack.enter_context(tempfile.TemporaryDirectory()))
-        try:
-            app_token.login(manual.commands(target), target.home, target.app, path)
-        except (manual.NoAgentToken, manual.Unreadable) as exc:
-            raise InstallError(f"the App's token for the onboarding PR: {exc}") from None
-        return path
-
-    def as_app(*args: str) -> subprocess.CompletedProcess[str]:
-        env = {**identity_env(), "GH_CONFIG_DIR": str(minted())}
-        return ctx.call("gh", *args, cwd=ctx.root, env=env)
-
-    return as_app, lambda: None
-
-
-def _unapprovable(t: manual.Target) -> str | None:
-    """Why the person could not approve their own onboarding PR, or None."""
-    name = json.loads(post_merge.APPROVAL.read_text(encoding="utf-8"))["name"]
-    try:
-        if activate_protection.named(post_merge._Gh(t), t.repo, name) is None:
-            return None
-        reason = f'ruleset "{name}" requires an approval the PR author cannot give'
-    except RuntimeError as exc:
-        reason = f"cannot read: {str(exc).strip()}"
-    except activate_protection.Refusal as exc:
-        reason = str(exc)
-    return f"{reason} -- install the App per {manual.IDENTITY_FIX}"
 
 
 def _pre_push_step(ctx: Context, repo: str) -> list[Step]:
@@ -982,7 +940,7 @@ def _run(
     project, repo = _project_steps(ctx, owner, name, linked)
     planned = any(step.status == "planned" for step in consumer)
     target = _target(ctx, repo)
-    writer, unapprovable = _onboarding_gh(ctx, target, stack)
+    writer, unapprovable = post_merge.onboarding_gh(target, stack)
     to = onboarding.Target(
         version=ctx.version,
         repo=repo,
@@ -1003,7 +961,7 @@ def _run(
     for step in steps:
         print(step.line)
     conflict = any(step.status == "conflict" for step in steps)
-    code = 0 if conflict or args.dry_run else _perform(steps, on_write)
+    code = 0 if conflict or args.dry_run else perform(steps, on_write)
     seeding = any(step.label == "quality" and step.status == "planned" for step in steps)
     if not seeding and not _test_declared(ctx.root):
         print(
@@ -1018,17 +976,6 @@ def _run(
         print("error: resolve the conflicts above; nothing was written", file=sys.stderr)
         return 2
     return code
-
-
-def _perform(steps: list[Step], on_write: Callable[[str], None]) -> int:
-    for step in steps:
-        if step.status == "after-merge":
-            continue  # its line was printed; nothing is written before the merge
-        written = step.status == "planned" and step.apply is not None and step.apply()
-        print(f"{'written' if written else 'unchanged'} {step.label}: {step.detail}")
-        if written:
-            on_write(step.label)
-    return 0
 
 
 def main() -> None:

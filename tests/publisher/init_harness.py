@@ -212,10 +212,7 @@ class FakeGitHub(PostMergeGitHub, AgentGitHub):
     `project` its `viewerCanUpdate` reads true, and `gh project field-list` needs `read:org` and
     `read:discussion` too, as observed; `faults["board-read"]` makes its read exit 1 as on a
     private repository; `repo view --json nameWithOwner` names the consumer (change
-    agent-acts-as-a-github-app). `gh auth login --with-token` writes the token on standard
-    input into the call's `GH_CONFIG_DIR` and records it in `logins` under that directory;
-    `faults["rulesets-read"]` makes the rulesets list exit 1 (change
-    app-opens-the-installation-pr)."""
+    agent-acts-as-a-github-app)."""
 
     def __init__(self) -> None:
         template = Project(OWNER, 4, "agent-process-distribution agent process")
@@ -288,15 +285,6 @@ class FakeGitHub(PostMergeGitHub, AgentGitHub):
             or self._agent_route(args, token)
             or self._route(args, input, token)
         )
-
-    def _login(
-        self, args: list[str], input: str | None, env: dict[str, str] | None
-    ) -> subprocess.CompletedProcess[str]:
-        assert env is not None and input, (args, env)
-        directory = Path(env["GH_CONFIG_DIR"])
-        (directory / "hosts.yml").write_text(f"github.com:\n  oauth_token: {input}\n", "utf-8")
-        self.logins[str(directory)] = input
-        return _done(args)
 
     def _route(
         self, args: list[str], input: str | None, token: str | None
