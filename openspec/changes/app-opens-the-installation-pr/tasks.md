@@ -16,7 +16,7 @@
 
 ## 3. Docs
 
-- [ ] 3.1 Amend ADR 0050 D6 per design.md and update `init.py`'s docstring line on which `gh` calls run as the person; SKILL.md stays unchanged, since the conflict names its remedy. Commit group 3 with its ticks
+- [x] 3.1 Amend ADR 0050 D6 per design.md and update `init.py`'s docstring line on which `gh` calls run as the person; SKILL.md stays unchanged, since the conflict names its remedy. Commit group 3 with its ticks
 
 ## 4. Verify
 

@@ -74,8 +74,8 @@ status line before the `manual` rows says so, as a state, not an action: the ins
 asks for no quality command. The default branch is written only by `onboarding-root`: the
 installation branch is otherwise the only push, and the Project copy and link, step 16's
 secret, step 22's `Area` options and views, the issue, the PR, step 23's variable and secret and
-steps 24-27 the only other GitHub writes. Every `gh` call but the onboarding issue and PR runs
-as the person (ADR 0050). `AGENT_PROCESS_REPOSITORY` overrides the process repository; the plan
+steps 24-27 the only other GitHub writes. Every `gh` call runs as the person, but the onboarding
+issue and PR, which run as the App when its installation reads (ADR 0050 D6). `AGENT_PROCESS_REPOSITORY` overrides the process repository; the plan
 then prints it as its first line.
 """
 
