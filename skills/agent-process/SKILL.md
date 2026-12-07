@@ -164,8 +164,9 @@ Prepare: in one sitting before the first `init`, the person does what only they 
 - Once: create a GitHub App for the agent, with no webhook and the repository permissions
   Contents, Pull requests, Issues, Workflows and Actions read and write, Checks, Commit statuses
   and Metadata read; save its private key to `~/.claude/agent-process-app.pem` and run
-  `git config --global agent-process.app-id <App ID>`. Per consumer: install the App on the
-  repository.
+  `git config --global agent-process.app-id <App ID>`; install it on the account with All
+  repositories, so every consumer is covered without a step of its own (an installation on
+  selected repositories needs each consumer added).
 - Once per machine, the board token: a classic PAT with the scopes `project`, `read:org` and
   `read:discussion`, saved to `~/.claude/agent-process-board-token`; the agent's Project writes
   carry it, since an App cannot write a user-owned Project.
