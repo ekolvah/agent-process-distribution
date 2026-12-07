@@ -1,0 +1,41 @@
+{
+  "verdict": "approve",
+  "round": 2,
+  "reviewer": "architect-reviewer",
+  "reasoning": "All four round-1 findings are answered in the artifacts. post_merge.py stays untouched, App authorship cites the GitHub docs sentence, `Refusal` and a failed token-directory removal are caught visibly, and every spec clause now has an asserting test, with the SKILL prose dropped in favour of the conflict detail.",
+  "classes": {
+    "simpler": {
+      "evidence": "D2 now has `_run` call `manual.installation` itself and leaves post_merge.py unchanged. Impact and task 2.1 drop post_merge, so the adjacent refactor is gone. D1's alternative (a conflict when the session is the person's) is still rejected for pushing the fix onto the person. D3 still looks the ruleset up by name instead of reading effective branch rules, on purpose: a consumer's own approval rule may expect a second reviewer.",
+      "result": "ok"
+    },
+    "map": {
+      "evidence": "Upgrade from another session -> test_app_opens_the_pr_from_another_session; First install without the App -> test_first_install_opens_the_pr_as_the_person; Approval ruleset without the App (ruleset present or rulesets unreadable) -> test_approval_ruleset_without_the_app_is_a_conflict, parametrized over both causes and over dry-run and confirm (tasks.md 1.2 and the map).",
+      "result": "ok"
+    },
+    "red": {
+      "evidence": "Tasks 1.1-1.3: three tests, then check_red, then the RED commit. All three fail today. Issue and PR creation, and the onboarding reads, run with env=None (init.py:941-942), and the harness requires an explicit env (init_harness.py:630). onboarding._pr_step has no conflict branch.",
+      "result": "ok"
+    },
+    "platform": {
+      "evidence": "App authorship: design.md Standard approach quotes \"API requests made by an app installation are attributed to the app\" from docs.github.com's page on authenticating as an app installation. That is a reference page and sentence, and the design says plainly that no App-created PR exists yet. GH_CONFIG_DIR precedence: the cli.github.com environment manual, already relied on by app_token._mint. Author approval not counting: ADR 0050 D2, observed on trailer-search#27. `require_last_push_approval: false` (templates/approval_ruleset.json), so the person's push of the branch does not void their approval.",
+      "result": "ok"
+    },
+    "replaced": {
+      "evidence": "The session's inherited environment (env=None, session=True) is replaced by a run-minted directory, or by person_env(). D1 names the stale-GH_CONFIG_DIR failure. D2 names a failed mint (InstallError, no fallback to the person) and a failed removal (raises, run exits non-zero). 'Lost proofs: none' holds because the inherited identity never proved authorship.",
+      "result": "ok"
+    },
+    "catcher": {
+      "evidence": "Failed mint -> InstallError -> install() returns 1 (init.py:905). The conflict is decided before _perform -> _run exits 2 with nothing written (init.py:953-971). A Refusal from `named` and an unreadable ruleset list (the _Gh RuntimeError) both become D3 conflict reasons, so neither crashes the run. A failed TemporaryDirectory removal, without ignore_cleanup_errors, raises an OSError naming the path out of the ExitStack, so the run exits non-zero and is visible. The Refusal reason has no test case of its own, but if it regresses the result is a traceback, not a silent pass.",
+      "result": "ok"
+    },
+    "length": {
+      "evidence": "Spec requirement: 137 words, all asserted. Test 1 covers the App writes' environment, the onboarding reads without the three variables, the directory's removal and the token never printed. Test 2 covers the person-identity writes and that nothing is minted. Test 3 covers the ruleset and unreadable causes and the reason plus the Prepare remedy. The clauses on body edit and dry-run minting are dropped. Task 3.2's SKILL prose is dropped, and the remedy now sits in the conflict detail test 3 asserts. The ADR D6 amendment and the docstring are docs-only and exempt.",
+      "result": "ok"
+    },
+    "bespoke": {
+      "evidence": "design.md `## Standard approach` cites the REST installation-token page, the gh environment manual, the GitHub docs on installation attribution and ADR 0050 D2, and the design follows them. The plan adds no new script. Its one new check, the D3 conflict, names the problem it closes (the four person-authored PRs in proposal.md Why) and reuses activate_protection's ruleset read through `named` rather than writing a parallel one.",
+      "result": "ok"
+    }
+  },
+  "scenario_coverage": []
+}

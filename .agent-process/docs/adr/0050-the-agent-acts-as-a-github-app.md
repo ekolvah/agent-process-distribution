@@ -69,8 +69,10 @@ unchanged in substance, the App in place of the bot.
   them, so a call falls back to `gh`'s stored active account. `activate_protection`, `init`'s
   post-merge steps, its Project calls (the App sees no private user Project), and its secret and
   variable reads and writes (the App holds no such permission) run that way, behind `--dry-run`
-  and the person's yes to `--confirm`. The installation and upgrade PRs keep the session's
-  identity, so the person can approve them.
+  and the person's yes to `--confirm`. `init` opens the installation and upgrade PRs, and their
+  issue, as the App, with a token minted into a temporary `GH_CONFIG_DIR`, so the person can
+  approve them; when the App's installation does not read, the PR is a `conflict` naming
+  Install's Prepare, since the person cannot approve their own PR.
 * **D7 — the approval merges.** Right after `gh pr create` the agent runs
   `gh pr merge <PR> --auto --squash`; the approval ruleset holds the PR, so the person's
   approval merges it. `init` enables auto-merge only after the approval ruleset, and Install runs
@@ -119,7 +121,9 @@ D3's hooks;
 `tests/publisher/test_reusable_workflows.py::test_release_workflow_approves_and_enables_auto_merge`
 D4; `tests/publisher/test_activate_protection.py::test_a_clone_with_the_agent_identity`,
 `tests/publisher/test_init_review_secret.py::test_secret_set_from_token_file` and
-`tests/publisher/test_init_readings.py::test_setup_performed` D6;
+`tests/publisher/test_init_readings.py::test_setup_performed`,
+`tests/publisher/test_init_remote.py::test_app_opens_the_pr_from_another_session` and
+`::test_onboarding_without_the_app_is_a_conflict` D6;
 `tests/publisher/test_pr_delivery.py::test_pr_no_longer_open` and
 `tests/publisher/test_planning_workflow.py::test_upgrade_approval_is_its_consent` D7;
 `tests/publisher/test_set_status.py::test_board_calls_carry_the_board_token`,

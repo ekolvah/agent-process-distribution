@@ -20,8 +20,9 @@ ONBOARDING = ("onboarding-commit", "onboarding-issue", "onboarding-push", "onboa
 class Target:
     """Where the installation PR goes, the process boundary `init` passes — `git` runs in the
     consumer's root, `gh` checks its exit code, `gh_json` parses its output — the issue the
-    PR closes once that is known, whether `origin` has no commits yet, and the `after-merge`
-    lines its body lists as what the merge authorizes."""
+    PR closes once that is known, whether `origin` has no commits yet, the `after-merge`
+    lines its body lists as what the merge authorizes, and why the App cannot open the PR
+    (`no_app`)."""
 
     version: str
     repo: str
@@ -32,6 +33,7 @@ class Target:
     issue: int | None = None
     empty: bool = False
     after_merge: list[str] = field(default_factory=list)
+    no_app: str | None = None
 
     @property
     def body(self) -> str:
@@ -258,6 +260,8 @@ def _push_step(to: Target, committing: Step) -> Step:
 
 
 def _pr_step(to: Target, pulls: list[dict[str, Any]]) -> Step:
+    if to.no_app:
+        return Step("onboarding-pr", "conflict", to.no_app)
     opened = [pull for pull in pulls if pull.get("state") == "OPEN"]
     if opened:
         return _body_step(to, opened[0])

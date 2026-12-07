@@ -25,6 +25,7 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.publisher.app_fakes import KEY_TEXT
 from tests.publisher.init_harness import (
     BRANCH,
     CURRENT,
@@ -34,6 +35,7 @@ from tests.publisher.init_harness import (
     ROOT,
     Runner,
     Sandbox,
+    agent_app,
     commit_seed,
     consumer_repo,
     git,
@@ -44,6 +46,14 @@ from tests.publisher.init_harness import (
     snapshot,
     transitions,
 )
+from tests.publisher.init_reads import AFTER_MERGE
+
+
+def _home(sb: Sandbox) -> dict[str, Any]:
+    """`home_baseline` and the App's key the sandbox holds (Install's Prepare)."""
+    return home_baseline(sb) | {
+        str(sb.home / ".claude" / "agent-process-app.pem"): KEY_TEXT.encode()
+    }
 
 
 def test_fixture_tags_carry_releases(process_repo: Path) -> None:
@@ -91,7 +101,7 @@ def test_lifecycle(
         expected = "planned" if mode == "dry-run" else "written"
     else:
         expected = "unchanged"
-    assert seen == dict.fromkeys(LABELS, expected) | {"protection": "after-merge"}, out
+    assert seen == dict.fromkeys(LABELS, expected) | AFTER_MERGE, out
     if expected != "written":
         assert after == before
 
@@ -131,7 +141,7 @@ def test_confirm_selects_release_before_composing(
     ran = Path(next(line[5:] for line in out.splitlines() if line.startswith("file ")))
     assert Path(os.path.realpath(sandbox.home)) not in Path(os.path.realpath(ran)).parents
     assert not ran.parents[3].exists()
-    assert snapshot(sandbox.home) == home_baseline(sandbox)
+    assert snapshot(sandbox.home) == _home(sandbox)
     handoff = next(i for i, cmd in enumerate(runner.log) if cmd[0] == sys.executable)
     assert any("clone" in cmd for cmd in runner.log[:handoff])
     assert not any(Path(cmd[0]).name.lower().startswith("npx") for cmd in runner.log)
@@ -204,6 +214,7 @@ def test_retry_after_each_write(
         monkeypatch.setenv("HOME", str(sb.home))
         monkeypatch.setenv("USERPROFILE", str(sb.home))
         consumer_repo(sb)
+        agent_app(sb)
         return sb
 
     reference = fresh_sandbox("reference")
@@ -329,7 +340,7 @@ def test_init_takes_no_quality_command(sandbox: Sandbox, capfd: pytest.CaptureFi
     for flag in ["--test", "--setup"]:
         assert install(init, sandbox, "--confirm", flag, "x", runner=runner) == 2, flag
     assert runner.log == []
-    assert snapshot(sandbox.root, sandbox.home) == home_baseline(sandbox)
+    assert snapshot(sandbox.root, sandbox.home) == _home(sandbox)
 
 
 QUALITY = ".github/agent-process-quality.json"
