@@ -4,6 +4,7 @@ the App's repository name and the board token's reads."""
 from __future__ import annotations
 
 import subprocess
+from pathlib import Path
 from typing import Any
 
 from tests.publisher import init_harness as h
@@ -14,7 +15,19 @@ class AgentGitHub:
 
     board: dict[str, frozenset[str]]
     faults: dict[str, str]
+    logins: dict[str, str]
     projects: list[Any]
+
+    def _login(
+        self, args: list[str], input: str | None, env: dict[str, str] | None
+    ) -> subprocess.CompletedProcess[str]:
+        """`gh auth login --with-token` writes the token on standard input into the call's
+        `GH_CONFIG_DIR` and records it in `logins` under that directory."""
+        assert env is not None and input, (args, env)
+        directory = Path(env["GH_CONFIG_DIR"])
+        (directory / "hosts.yml").write_text(f"github.com:\n  oauth_token: {input}\n", "utf-8")
+        self.logins[str(directory)] = input
+        return h._done(args)
 
     def _agent_route(
         self, args: list[str], token: str | None

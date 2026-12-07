@@ -237,6 +237,7 @@ class FakeGitHub(PostMergeGitHub, AgentGitHub):
         self.check_runs = [check_run(name) for name in CHECK_APPS]
         self.callers = True
         self.board: dict[str, frozenset[str]] = {BOARD_TOKEN: BOARD_SCOPES}
+        self.logins: dict[str, str] = {}
 
     def issue(self, title: str, state: str = "OPEN") -> dict[str, Any]:
         issue = {"number": self._item(), "title": title, "state": state, "body": ""}
@@ -277,6 +278,8 @@ class FakeGitHub(PostMergeGitHub, AgentGitHub):
         if token:
             self.tokened.append((token, args))
         self.calls.append((args, env))
+        if args[:3] == ["auth", "login", "--with-token"]:
+            return self._login(args, input, env)
         return (
             self._post_merge(args)
             or self._agent_route(args, token)

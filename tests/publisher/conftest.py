@@ -15,6 +15,7 @@ from tests.publisher.init_harness import (
     PACKAGE,
     STUB,
     Sandbox,
+    agent_app,
     consumer_repo,
     git,
     hook_mirror,
@@ -85,6 +86,7 @@ def sandbox(tmp_path: Path, process_repo: Path, monkeypatch: pytest.MonkeyPatch)
     monkeypatch.delenv("STUB_EXIT", raising=False)
     sb = Sandbox(root, home, process_repo, other)
     consumer_repo(sb)
+    agent_app(sb)  # Install's Prepare: init opens the onboarding PR as the App
     return sb
 
 

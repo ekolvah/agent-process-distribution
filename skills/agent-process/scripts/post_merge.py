@@ -6,14 +6,20 @@ person, without the session's identity variables (ADR 0050)."""
 
 from __future__ import annotations
 
+import functools
 import json
+import subprocess
 import sys
+import tempfile
+from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
 import activate_protection
+import app_token
 import manual
+from set_status import identity_env
 from steps import InstallError, Step
 
 # The repository variable naming the one bot `agent-review` admits: the App's slug.
@@ -72,6 +78,32 @@ def steps(t: manual.Target, branch: str) -> list[Step]:
             ("auto-merge", _auto_merge),
         ]
     return [_classified(label, run, classify) for label, classify in classifiers]
+
+
+def onboarding_gh(t: manual.Target, stack: ExitStack) -> tuple[manual.Read, str | None]:
+    """The App's `gh` for the onboarding issue and PR, its token minted on the first write into
+    a directory `stack` removes, and why the App cannot write them, or None (ADR 0050 D6)."""
+    try:
+        manual.installation(t)
+        missing = None
+    except manual.NoAgentToken as exc:
+        missing = str(exc)
+    except manual.Unreadable as exc:
+        missing = f"cannot read: {exc}"
+
+    @functools.cache
+    def minted() -> Path:
+        path = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        try:
+            app_token.login(manual.commands(t), t.home, t.app, path)
+        except (manual.NoAgentToken, manual.Unreadable) as exc:
+            raise InstallError(f"the App's token for the onboarding PR: {exc}") from None
+        return path
+
+    def as_app(*args: str) -> subprocess.CompletedProcess[str]:
+        return t.gh_write(*args, env={**identity_env(), "GH_CONFIG_DIR": str(minted())})
+
+    return as_app, missing and f"{missing} -- install the App per {manual.IDENTITY_FIX}"
 
 
 def _repository(t: manual.Target) -> dict[str, Any]:

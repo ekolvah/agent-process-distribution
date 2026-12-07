@@ -22,6 +22,7 @@ from typing import Any, Callable
 
 import pytest
 
+from tests.publisher.app_fakes import TOKEN
 from tests.publisher.init_harness import (
     ATTRIBUTION,
     BASE_VIEWS,
@@ -29,6 +30,7 @@ from tests.publisher.init_harness import (
     CONSUMER_FILES,
     CURRENT,
     HOST,
+    IDENTITY_VARS,
     LABELS,
     MARKETPLACE,
     OWNER,
@@ -50,7 +52,9 @@ from tests.publisher.init_harness import (
     fresh_settings,
     git,
     install,
+    line,
     load_init,
+    no_token,
     project_settings,
     review_token_file,
     snapshot,
@@ -60,7 +64,8 @@ from tests.publisher.init_harness import (
     which,
 )
 from tests.publisher.init_reads import (
-    PROCESS_CHECKS,
+    AFTER_MERGE,
+    _done_states,
     _gh_kind,
     _git_state,
     _manual_rows,
@@ -94,7 +99,9 @@ def test_remote_writes_are_project_and_pr(sandbox: Sandbox) -> None:
     main = git("rev-parse", "main", cwd=sandbox.root)
     assert install(init, sandbox, "--confirm", runner=runner) == 0
     kinds = sorted(_gh_kind(args) for args in runner.gh())
-    assert [kind for kind in kinds if kind != "read"] == ["copy", "issue", "link", "pr"], kinds
+    assert [kind for kind in kinds if kind != "read"] == ["copy", "issue", "link", "login", "pr"], (
+        kinds
+    )
     (push,) = _pushes(runner)
     assert push[-1] == BRANCH, push
     for cmd in runner.log:
@@ -144,6 +151,75 @@ def test_install_opens_the_pr(sandbox: Sandbox, capfd: pytest.CaptureFixture[str
     assert git("branch", "--show-current", cwd=sandbox.root) == BRANCH
 
 
+# --- who opens the installation PR (change app-opens-the-installation-pr) ---------------
+
+CREATES = (["issue", "create"], ["pr", "create"])
+ONBOARDING_READS = (["issue", "list"], ["pr", "list"])
+
+
+def _onboarding_calls(
+    github: FakeGitHub, commands: tuple[list[str], ...]
+) -> list[dict[str, str] | None]:
+    envs = [env for args, env in github.calls if args[:2] in commands]
+    assert envs, github.calls
+    return envs
+
+
+def _as_person(env: dict[str, str] | None) -> bool:
+    return env is not None and set(IDENTITY_VARS).isdisjoint(env)
+
+
+def test_app_opens_the_pr_from_another_session(
+    sandbox: Sandbox, capfd: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Scenario: Upgrade from another session."""
+    sentinel = "ghp_person_session_sentinel"
+    monkeypatch.delenv("GH_CONFIG_DIR", raising=False)
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    monkeypatch.setenv("GH_TOKEN", sentinel)
+    agent_app(sandbox)
+    init = load_init()
+    runner = Runner(init, HOST, sandbox.github)
+    assert install(init, sandbox, "--confirm", runner=runner) == 0
+    printed = capfd.readouterr()
+    github = sandbox.github
+    assert len(github.issues) == 1 and len(github.pulls) == 1
+    directories = set()
+    for env in _onboarding_calls(github, CREATES):
+        assert env is not None and not {"GH_TOKEN", "GITHUB_TOKEN"} & set(env), env
+        directories.add(env["GH_CONFIG_DIR"])
+    (directory,) = directories
+    assert github.logins == {directory: TOKEN}
+    assert not Path(directory).exists()
+    assert all(map(_as_person, _onboarding_calls(github, ONBOARDING_READS)))
+    no_token(runner, TOKEN, printed.out, printed.err)
+    no_token(runner, sentinel, printed.out, printed.err)
+
+
+def _no_app(sb: Sandbox) -> None:
+    subprocess.run(
+        ["git", "config", "--unset-all", "agent-process.app-id"], cwd=sb.root, check=False
+    )
+
+
+@pytest.mark.parametrize("mode", ["--dry-run", "--confirm"])
+def test_onboarding_without_the_app_is_a_conflict(
+    sandbox: Sandbox, capfd: pytest.CaptureFixture[str], mode: str
+) -> None:
+    """Scenario: Onboarding without the App."""
+    _no_app(sandbox)
+    init = load_init()
+    runner = Runner(init, HOST, sandbox.github)
+    before = sandbox.github.state(), _git_state(sandbox), snapshot(sandbox.root)
+    assert install(init, sandbox, mode, runner=runner) == 2
+    shown = line(capfd.readouterr().out, "onboarding-pr")
+    assert shown.startswith("conflict onboarding-pr: "), shown
+    assert "agent-process.app-id is not set" in shown and "Install's Prepare" in shown, shown
+    assert {_gh_kind(args) for args in runner.gh()} == {"read"}
+    assert not sandbox.github.logins
+    assert (sandbox.github.state(), _git_state(sandbox), snapshot(sandbox.root)) == before
+
+
 def test_repository_with_no_commits(sandbox: Sandbox, capfd: pytest.CaptureFixture[str]) -> None:
     """Scenario: Repository with no commits — the base is the branch the settings name,
     `trunk`, not the clone's unborn `main` (change init-empty-repository, design D5)."""
@@ -157,7 +233,9 @@ def test_repository_with_no_commits(sandbox: Sandbox, capfd: pytest.CaptureFixtu
     assert (sandbox.github.state(), _git_state(sandbox)) == before
     assert install(init, sandbox, "--confirm", runner=runner) == 0
     kinds = sorted(_gh_kind(args) for args in runner.gh())
-    assert [kind for kind in kinds if kind != "read"] == ["copy", "issue", "link", "pr"], kinds
+    assert [kind for kind in kinds if kind != "read"] == ["copy", "issue", "link", "login", "pr"], (
+        kinds
+    )
     origin = sandbox.origin
     assert not git("for-each-ref", "refs/heads/main", cwd=origin)
     root = git("rev-parse", "trunk", cwd=origin)
@@ -204,11 +282,11 @@ def test_nothing_to_install(sandbox: Sandbox, capfd: pytest.CaptureFixture[str])
 
 
 def test_rerun_after_merge(sandbox: Sandbox, capfd: pytest.CaptureFixture[str]) -> None:
-    """Scenario: Rerun after the merge — still on the installation branch, with protection
-    active and no agent account, so no post-merge transition writes."""
+    """Scenario: Rerun after the merge — still on the installation branch, with every
+    post-merge state already in place, so no post-merge transition writes."""
     init = load_init()
     _installed(init, sandbox)
-    sandbox.github.required_checks = list(PROCESS_CHECKS)
+    _done_states(sandbox)
     (pull,) = sandbox.github.pulls
     pull["state"] = "MERGED"
     runner = Runner(init, HOST, sandbox.github)
@@ -349,7 +427,7 @@ def test_project_states(
             a for a in runner.gh("api", "graphql") if a[3] == f"query={init.PROJECTS_QUERY}"
         ]
     if mode == "--confirm":
-        assert seen == dict.fromkeys(LABELS, "written") | {"protection": "after-merge"} | {
+        assert seen == dict.fromkeys(LABELS, "written") | AFTER_MERGE | {
             label: "written" if status == "planned" else status for label, status in plan.items()
         }, out
         linked = [p for p in sandbox.github.projects if CONSUMER in p.repositories]
@@ -566,7 +644,7 @@ def test_areas_replace_the_template(sandbox: Sandbox, capfd: pytest.CaptureFixtu
     assert _areas_of(sandbox) == (["Alpha", "Beta Two"], {**BASE_VIEWS, **areas}, 5)
     kinds = sorted(_gh_kind(args) for args in runner.gh())
     writes = [kind for kind in kinds if kind not in {"read", "areas"}]
-    assert writes == ["copy", "issue", "link", "pr"] and "areas" in kinds, kinds
+    assert writes == ["copy", "issue", "link", "login", "pr"] and "areas" in kinds, kinds
     assert transitions(out)["project-areas"] == "written", out
     assert "manual project-areas: " not in out, out
 
@@ -700,6 +778,10 @@ UNREADABLE: dict[str, tuple[str, Callable[[Sandbox], object], list[str]]] = {
 }
 
 
+# The cases whose unreadable state is also a transition's, which the run reports as a conflict.
+CONFLICTS = {"variable-403": "agent-variable", "installation-read": "onboarding-pr"}
+
+
 @pytest.mark.parametrize("case", list(UNREADABLE))
 def test_unreadable_manual_state_is_printed(
     sandbox: Sandbox, capfd: pytest.CaptureFixture[str], case: str
@@ -710,8 +792,11 @@ def test_unreadable_manual_state_is_printed(
     mode, arrange, labels = UNREADABLE[case]
     arrange(sandbox)
     init = load_init()
-    assert install(init, sandbox, mode) == 0
+    code = install(init, sandbox, mode)
     out = capfd.readouterr().out
+    assert code == (2 if case in CONFLICTS else 0), out
+    if case in CONFLICTS:
+        assert f"conflict {CONFLICTS[case]}: cannot read: " in out, out
     manual = _manual_rows(out)
     for label in labels:
         assert "(cannot read: " in _row(manual, label), manual

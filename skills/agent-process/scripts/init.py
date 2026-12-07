@@ -74,9 +74,10 @@ status line before the `manual` rows says so, as a state, not an action: the ins
 asks for no quality command. The default branch is written only by `onboarding-root`: the
 installation branch is otherwise the only push, and the Project copy and link, step 16's
 secret, step 22's `Area` options and views, the issue, the PR, step 23's variable and secret and
-steps 24-27 the only other GitHub writes. Every `gh` call but the onboarding issue and PR runs
-as the person (ADR 0050). `AGENT_PROCESS_REPOSITORY` overrides the process repository; the plan
-then prints it as its first line.
+steps 24-27 the only other GitHub writes. Every `gh` call runs as the person, the onboarding
+issue and PR as the App, without which `onboarding-pr` is a conflict (ADR 0050 D6).
+`AGENT_PROCESS_REPOSITORY` overrides the process repository; the plan then prints it as its
+first line.
 """
 
 from __future__ import annotations
@@ -90,6 +91,7 @@ import string
 import subprocess
 import sys
 import tempfile
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -102,7 +104,7 @@ import project_areas
 import quality
 import readings_setup
 from set_status import person_env
-from steps import InstallError, Step, run
+from steps import InstallError, Step, perform, run
 
 VERSION = "3.35.0"  # x-release-please-version
 REPOSITORY = "https://github.com/ekolvah/agent-process-distribution.git"
@@ -662,8 +664,8 @@ def _consumer_steps(ctx: Context, repo: str) -> list[Step]:
     ]
 
 
-def _gh_json(ctx: Context, *args: str, session: bool = False) -> Any:
-    done = ctx.call("gh", *args, cwd=ctx.root, env=None if session else person_env())
+def _gh_json(ctx: Context, *args: str) -> Any:
+    done = ctx.call("gh", *args, cwd=ctx.root, env=person_env())
     if done.stdout is None:
         raise InstallError(f"`gh {args[0]} {args[1]}` output not captured")
     try:
@@ -801,11 +803,11 @@ def _target(ctx: Context, repo: str) -> manual.Target:
         repo=repo,
         root=ctx.root,
         home=ctx.home,
-        gh=lambda *args, env=None: ctx.call(
-            "gh", *args, cwd=ctx.root, env=env or person, check=False
+        gh=lambda *args, env=None, input=None: ctx.call(
+            "gh", *args, cwd=ctx.root, env=env or person, check=False, input=input
         ),
-        gh_write=lambda *args, input=None: ctx.call(
-            "gh", *args, cwd=ctx.root, input=input, env=person
+        gh_write=lambda *args, input=None, env=person: ctx.call(
+            "gh", *args, cwd=ctx.root, input=input, env=env
         ),
         grafana=ctx.grafana,
         git=lambda *args: ctx.git("-C", str(ctx.root), *args, check=False),
@@ -901,14 +903,19 @@ def install(argv: list[str], host: Host) -> int:
         app=host.app,
     )
     try:
-        return _run(ctx, args, argv, host.on_write)
+        with ExitStack() as stack:
+            return _run(ctx, args, argv, host.on_write, stack)
     except InstallError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
 
 def _run(
-    ctx: Context, args: argparse.Namespace, argv: list[str], on_write: Callable[[str], None]
+    ctx: Context,
+    args: argparse.Namespace,
+    argv: list[str],
+    on_write: Callable[[str], None],
+    stack: ExitStack,
 ) -> int:
     if args.version != VERSION:
         if args.confirm:
@@ -933,16 +940,18 @@ def _run(
         default = _settings_default(ctx, owner, name)
     project, repo = _project_steps(ctx, owner, name, linked)
     planned = any(step.status == "planned" for step in consumer)
+    target = _target(ctx, repo)
+    writer, no_app = post_merge.onboarding_gh(target, stack)
     to = onboarding.Target(
         version=ctx.version,
         repo=repo,
         default=default,
         git=lambda *args, check=True: ctx.git("-C", str(ctx.root), *args, check=check),
-        gh=lambda *args: ctx.call("gh", *args, cwd=ctx.root),
-        gh_json=lambda *args: _gh_json(ctx, *args, session=True),
+        gh=writer,
+        gh_json=lambda *args: _gh_json(ctx, *args),
         empty=empty,
+        no_app=no_app,
     )
-    target = _target(ctx, repo)
     post = post_merge.steps(target, to.branch)
     to.after_merge = [step.line for step in post if step.status == "after-merge"]
     before, after = onboarding.plan(to, planned)
@@ -953,7 +962,7 @@ def _run(
     for step in steps:
         print(step.line)
     conflict = any(step.status == "conflict" for step in steps)
-    code = 0 if conflict or args.dry_run else _perform(steps, on_write)
+    code = 0 if conflict or args.dry_run else perform(steps, on_write)
     seeding = any(step.label == "quality" and step.status == "planned" for step in steps)
     if not seeding and not _test_declared(ctx.root):
         print(
@@ -968,17 +977,6 @@ def _run(
         print("error: resolve the conflicts above; nothing was written", file=sys.stderr)
         return 2
     return code
-
-
-def _perform(steps: list[Step], on_write: Callable[[str], None]) -> int:
-    for step in steps:
-        if step.status == "after-merge":
-            continue  # its line was printed; nothing is written before the merge
-        written = step.status == "planned" and step.apply is not None and step.apply()
-        print(f"{'written' if written else 'unchanged'} {step.label}: {step.detail}")
-        if written:
-            on_write(step.label)
-    return 0
 
 
 def main() -> None:

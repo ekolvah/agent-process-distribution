@@ -26,6 +26,17 @@ class Step:
         return f"{self.status} {self.label}: {self.detail}"
 
 
+def perform(steps: list[Step], on_write: Callable[[str], None]) -> int:
+    for step in steps:
+        if step.status == "after-merge":
+            continue  # its line was printed; nothing is written before the merge
+        written = step.status == "planned" and step.apply is not None and step.apply()
+        print(f"{'written' if written else 'unchanged'} {step.label}: {step.detail}")
+        if written:
+            on_write(step.label)
+    return 0
+
+
 def run(
     cmd: list[str],
     *,
