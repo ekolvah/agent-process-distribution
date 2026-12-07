@@ -16,6 +16,7 @@ from tests.publisher.init_harness import (
     install,
     load_init,
     no_token,
+    person_only,
     review_token_file,
     transitions,
 )
@@ -29,8 +30,12 @@ def _rows(out: str) -> list[str]:
     return [row for row in _manual_rows(out) if row.startswith(ROW)]
 
 
-def test_secret_set_from_token_file(sandbox: Sandbox, capfd: pytest.CaptureFixture[str]) -> None:
-    """Scenario: Secret set from the token file."""
+def test_secret_set_from_token_file(
+    sandbox: Sandbox, capfd: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Scenarios: Secret set from the token file; A clone with the agent's identity."""
+    monkeypatch.setenv("GH_TOKEN", "session-token")
+    monkeypatch.setenv("GH_CONFIG_DIR", str(sandbox.home / "agent-gh"))
     review_token_file(sandbox.home, "token")
     init = load_init()
     runner = Runner(init, HOST, sandbox.github)
@@ -42,6 +47,7 @@ def test_secret_set_from_token_file(sandbox: Sandbox, capfd: pytest.CaptureFixtu
     assert sandbox.github.secret_values == {SECRET: REVIEW_TOKEN}
     assert _rows(out) == [], out
     no_token(runner, REVIEW_TOKEN, out, err)
+    person_only(sandbox.github)
 
 
 def test_secret_planned(sandbox: Sandbox, capfd: pytest.CaptureFixture[str]) -> None:

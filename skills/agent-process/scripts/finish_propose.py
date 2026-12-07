@@ -33,7 +33,7 @@ from pathlib import Path
 
 from init import release_drift
 from session_binding import PLACEHOLDER, bind, ledger_path, tracking_issue
-from set_status import Gh, area_options, check_area, run_gh, set_status
+from set_status import Gh, area_options, board_gh, board_token, check_area, run_gh, set_status
 from start_change import ROOT, SCRIPT_DIR, verdict
 
 
@@ -63,7 +63,9 @@ def _require_standard_approach(change_dir: Path) -> None:
     )
 
 
-def finish_propose(change: str, *, area: str | None, gh: Gh = run_gh, root: Path = ROOT) -> int:
+def finish_propose(
+    change: str, *, area: str | None, gh: Gh = run_gh, board: Gh = board_gh, root: Path = ROOT
+) -> int:
     if drift := release_drift(root, SCRIPT_DIR):
         print(drift, file=sys.stderr)
         return 2
@@ -90,18 +92,18 @@ def finish_propose(change: str, *, area: str | None, gh: Gh = run_gh, root: Path
             )
             return 2
         bind(number, environ=os.environ, ledger=ledger)
-        set_status(number, "Planned", gh=gh)
+        set_status(number, "Planned", board=board)
         print(f"ok: issue #{number} Planned")
         return 0
     if area is None:
         print(
             "area required: the change has no tracking issue yet — --area <one of: "
-            f"{', '.join(area_options(gh))}>",
+            f"{', '.join(area_options(board))}>",
             file=sys.stderr,
         )
         return 2
     bind(None, environ=os.environ, ledger=ledger)
-    check_area(area, gh=gh)
+    check_area(area, board=board)
     out = gh(
         [
             "gh",
@@ -121,14 +123,16 @@ def finish_propose(change: str, *, area: str | None, gh: Gh = run_gh, root: Path
     bind(number, environ=os.environ, ledger=ledger)
     resume = f'python "{SCRIPT_DIR / "set_status.py"}" {number} Planned --area "{area}"'
     try:
-        set_status(number, "Planned", area=area, gh=gh)
+        set_status(number, "Planned", area=area, board=board)
     except (KeyError, ValueError, RuntimeError) as exc:
         raise type(exc)(f"{exc}; issue #{number} is in tasks.md — resume with `{resume}`") from exc
     print(f"ok: issue #{number} created, Planned, area {area}\n{out.strip()}")
     return 0
 
 
-def main(argv: list[str] | None = None, *, gh: Gh = run_gh, root: Path = ROOT) -> None:
+def main(
+    argv: list[str] | None = None, *, gh: Gh = run_gh, board: Gh | None = None, root: Path = ROOT
+) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("change", help="change name under openspec/changes/")
     parser.add_argument(
@@ -136,7 +140,10 @@ def main(argv: list[str] | None = None, *, gh: Gh = run_gh, root: Path = ROOT) -
     )
     ns = parser.parse_args(argv)
     try:
-        code = finish_propose(ns.change, area=ns.area, gh=gh, root=root)
+        if board is None:
+            board_token()
+            board = board_gh
+        code = finish_propose(ns.change, area=ns.area, gh=gh, board=board, root=root)
     except (FileNotFoundError, KeyError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         sys.exit(2)

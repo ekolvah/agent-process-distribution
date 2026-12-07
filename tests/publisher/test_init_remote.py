@@ -42,8 +42,9 @@ from tests.publisher.init_harness import (
     Runner,
     Sandbox,
     _installed,
-    agent_identity,
+    agent_app,
     area_filter,
+    board_token,
     empty_origin,
     empty_repository,
     fresh_settings,
@@ -499,7 +500,8 @@ def test_observed_manual_rows_are_omitted(
     project.areas = ["Alpha"]
     project.workflows = {name: True for name in TEMPLATE_WORKFLOWS}
     _plugin_files(sandbox)
-    agent_identity(sandbox)
+    agent_app(sandbox)
+    board_token(sandbox)
     hook = sandbox.root / ".git" / "hooks" / "pre-push"
     hook.parent.mkdir(exist_ok=True)
     hook.write_text(
@@ -674,9 +676,15 @@ UNREADABLE: dict[str, tuple[str, Callable[[Sandbox], object], list[str]]] = {
         ["plugin-channel", "telemetry-attribution"],
     ),
     "project-read": ("--confirm", _fault("project-read"), list(PROJECT_ROWS)),
-    "permission-read": (
+    "installation-read": (
         "--dry-run",
-        lambda sb: agent_identity(sb, token="unknown-token"),
+        lambda sb: agent_app(sb).faults.update(
+            {
+                f"/repos/{OWNER}/{REPO_NAME}/installation": load_init().app_token.HttpError(
+                    502, "bad gateway"
+                )
+            }
+        ),
         ["agent-identity"],
     ),
     "project-settings-shape": (

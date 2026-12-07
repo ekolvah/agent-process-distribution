@@ -20,6 +20,8 @@ from typing import Any, Callable
 
 import yaml
 
+from tests.publisher.agent_fake import AgentGitHub
+from tests.publisher.app_fakes import APP_ID, KEY_TEXT, FakeHttp, fake_app
 from tests.publisher.post_merge_fake import PostMergeGitHub
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -113,8 +115,8 @@ NOT_FOUND = {"message": "Not Found", "status": "404"}
 # The installation PR's head commit, and the GitHub Actions app id of each process check run.
 HEAD_SHA = "c" * 40
 CHECK_APPS = {"agent-process / quality": 15368, "agent-review / agent-review": 15369}
-AGENT = "agent-bot"
-AGENT_TOKEN = "gho_agent_secret"
+BOARD_TOKEN = "ghp_sentinel_board_token"  # pragma: allowlist secret
+BOARD_SCOPES = frozenset({"project", "read:org", "read:discussion"})
 
 
 def check_run(name: str, conclusion: str = "success") -> dict[str, Any]:
@@ -183,7 +185,7 @@ class Project:
         return f"PVTSSF_{self.owner}_{self.number}"
 
 
-class FakeGitHub(PostMergeGitHub):
+class FakeGitHub(PostMergeGitHub, AgentGitHub):
     """GitHub behind `gh` for the consumer `ekolvah/consumer`. It starts with template
     Project 4 linked to the publisher; `faults[command]` makes the next `copy` or `link`
     exit 1 either before its effect or after it (the lost response). Issues and PRs share
@@ -199,19 +201,18 @@ class FakeGitHub(PostMergeGitHub):
     `faults["rules-read"]` make those reads print GitHub's error body and exit 1 (change
     install-reports-post-merge-steps); `faults["rules-shape"]` makes the rules read answer a
     rule without `type` (change manual-shared-read-helpers). The `Area` options and views
-    mutations apply to a Project by node id (change init-replaces-project-areas). The
-    `gh repo view --json viewerPermission` and the GraphQL `viewerPermission` read answer by the
-    `GH_TOKEN` of their environment from `permissions` (change session-takes-the-bot-token);
-    `tokened` logs every call whose environment carries one (change agent-identity-standard-commands).
-    `calls` logs every call with its environment. `accounts` are the github.com accounts of
-    `gh auth status` and `tokens` their tokens by login, which `gh auth token --user <login>`
-    prints; `rulesets` are served as the
+    mutations apply to a Project by node id (change init-replaces-project-areas).
+    `tokened` logs every call whose environment carries a `GH_TOKEN` (change
+    agent-identity-standard-commands). `calls` logs every call with its environment;
+    `rulesets` are served as the
     `FakeGh` of `test_activate_protection.py` serves them, and the rules of the default branch
     require their checks too; `check_runs` are the runs on the head of every PR, `callers`
-    whether both process callers are on the default branch; a collaborator `PUT` opens an
-    invitation the invitee's token lists and accepts, which makes its permission `WRITE`;
-    `project_writers` are the logins with the Project's `WRITER` role (change
-    init-runs-post-merge-steps)."""
+    whether both process callers are on the default branch (change
+    init-runs-post-merge-steps). `board` maps a board token to its classic scopes: with
+    `project` its `viewerCanUpdate` reads true, and `gh project field-list` needs `read:org` and
+    `read:discussion` too, as observed; `faults["board-read"]` makes its read exit 1 as on a
+    private repository; `repo view --json nameWithOwner` names the consumer (change
+    agent-acts-as-a-github-app)."""
 
     def __init__(self) -> None:
         template = Project(OWNER, 4, "agent-process-distribution agent process")
@@ -230,16 +231,12 @@ class FakeGitHub(PostMergeGitHub):
         self.empty = False
         self.allow_auto_merge = False
         self.required_checks: list[str] = []
-        self.permissions = {"agent-token": "WRITE"}
-        self.tokens: dict[str, str] = {}
         self.tokened: list[tuple[str, list[str]]] = []
         self.calls: list[tuple[list[str], dict[str, str] | None]] = []
-        self.accounts = [{"login": OWNER, "active": True}]
         self.rulesets: dict[int, dict[str, Any]] = {}
         self.check_runs = [check_run(name) for name in CHECK_APPS]
         self.callers = True
-        self.invitations: list[dict[str, Any]] = []
-        self.project_writers: set[str] = set()
+        self.board: dict[str, frozenset[str]] = {BOARD_TOKEN: BOARD_SCOPES}
 
     def issue(self, title: str, state: str = "OPEN") -> dict[str, Any]:
         issue = {"number": self._item(), "title": title, "state": state, "body": ""}
@@ -280,13 +277,15 @@ class FakeGitHub(PostMergeGitHub):
         if token:
             self.tokened.append((token, args))
         self.calls.append((args, env))
-        return self._post_merge(args, token) or self._route(args, input, token)
+        return (
+            self._post_merge(args)
+            or self._agent_route(args, token)
+            or self._route(args, input, token)
+        )
 
     def _route(
         self, args: list[str], input: str | None, token: str | None
     ) -> subprocess.CompletedProcess[str]:
-        if args[0] in {"api", "repo"} and "viewerPermission" in args[-1]:
-            return self._permission(args, token)
         if args[0] == "api" and args[1].startswith(f"repos/{OWNER}/{REPO_NAME}"):
             return self._repo_read(args)
         if args[0] in {"secret", "variable"}:
@@ -296,25 +295,6 @@ class FakeGitHub(PostMergeGitHub):
         if args[:2] == ["api", "graphql"] and args[3].startswith("query=mutation"):
             return self._areas_write(args)
         return self._items(args) if args[0] in {"issue", "pr"} else self._projects(args)
-
-    def _permission(self, args: list[str], token: str | None) -> subprocess.CompletedProcess[str]:
-        """The token's `viewerPermission` on the consumer, as `gh repo view` and GraphQL
-        answer it, and with `viewerCanUpdate` asked the token's `viewer` id and its Project
-        role."""
-        if token not in self.permissions:
-            return _done(args, None, code=1, err="HTTP 401: Bad credentials\n")
-        if args[0] == "repo":
-            assert args == ["repo", "view", "--json", "viewerPermission"], args
-            return _done(args, {"viewerPermission": self.permissions[token]})
-        assert f"owner={OWNER}" in args and f"name={REPO_NAME}" in args, args
-        data: dict[str, Any] = {"repository": {"viewerPermission": self.permissions[token]}}
-        if "viewerCanUpdate" in args[-1]:
-            (login,) = [name for name, value in self.tokens.items() if value == token]
-            data["viewer"] = {"id": f"U_{login}"}
-            data["repositoryOwner"] = {
-                "projectV2": {"viewerCanUpdate": login in self.project_writers}
-            }
-        return _done(args, {"data": data})
 
     def _repo_read(self, args: list[str]) -> subprocess.CompletedProcess[str]:
         """`gh api repos/<owner>/<name>` and `.../rules/branches/<default>`."""
@@ -625,19 +605,36 @@ def grafana_config(
     (home / ".claude.json").write_text(json.dumps(config), encoding="utf-8")
 
 
-def agent_identity(sb: Sandbox, bot: str = "agent", token: str | None = "agent-token") -> None:
-    """The clone's `agent-process.bot` is `bot`, and `gh` holds `token` for it, if any."""
-    git("config", "agent-process.bot", bot, cwd=sb.root)
-    if token is not None:
-        sb.github.tokens[bot] = token
+def agent_app(sb: Sandbox, *, app_id: str = APP_ID, key: bool = True) -> FakeHttp:
+    """The clone's `agent-process.app-id` is `app_id`, if any, `sb.home` holds the App's key,
+    if `key`, and the installer's App answers through the returned HTTP double."""
+    if app_id:
+        git("config", "agent-process.app-id", app_id, cwd=sb.root)
+    if key:
+        path = sb.home / ".claude" / "agent-process-app.pem"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(KEY_TEXT, encoding="utf-8")
+    sb.app_http = FakeHttp(repo=f"{OWNER}/{REPO_NAME}")
+    return sb.app_http
 
 
-def agent_account(sb: Sandbox, login: str = AGENT, token: str = AGENT_TOKEN) -> None:
-    """A github.com account besides the person in `gh auth status`, with `token`, which reads
-    the consumer as an outside collaborator does until it accepts an invitation."""
-    sb.github.accounts.append({"login": login, "active": False})
-    sb.github.tokens[login] = token
-    sb.github.permissions.setdefault(token, "READ")
+IDENTITY_VARS = ("GH_TOKEN", "GITHUB_TOKEN", "GH_CONFIG_DIR")
+
+
+def person_only(github: FakeGitHub, start: int = 0) -> None:
+    """Every secret and variable call since call `start`, name lists included, ran with an
+    explicit environment free of the session's identity (change agent-acts-as-a-github-app)."""
+    owned = [(args, env) for args, env in github.calls[start:] if args[0] in {"secret", "variable"}]
+    assert owned, github.calls[start:]
+    for args, env in owned:
+        assert env is not None and not [v for v in IDENTITY_VARS if v in env], (args, env)
+
+
+def board_token(sb: Sandbox, token: str = BOARD_TOKEN) -> None:
+    """`~/.claude/agent-process-board-token` under `sb.home` holds `token`."""
+    path = sb.home / ".claude" / "agent-process-board-token"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(token + "\n", encoding="utf-8")
 
 
 def which(name: str) -> str | None:
@@ -648,7 +645,8 @@ def which(name: str) -> str | None:
 class Sandbox:
     """`which` is the installer's PATH lookup; a test replaces it to report a tool absent.
     `grafana`, when set, is the Grafana the installer opens; only the tests of change
-    task-readings-auto-setup set it."""
+    task-readings-auto-setup set it. `app_http`, when set, is the HTTP API of the installer's
+    App (change agent-acts-as-a-github-app)."""
 
     root: Path
     home: Path
@@ -657,6 +655,7 @@ class Sandbox:
     github: FakeGitHub = field(default_factory=FakeGitHub)
     which: Callable[[str], str | None] = which
     grafana: FakeGrafana | None = None
+    app_http: FakeHttp | None = None
 
     @property
     def link(self) -> Path:
@@ -843,7 +842,9 @@ def install(
     runner: Runner | None = None,
     on_write: Callable[[str], None] | None = None,
 ) -> int:
-    injected = {} if sb.grafana is None else {"grafana": sb.grafana}
+    injected: dict[str, Any] = {} if sb.grafana is None else {"grafana": sb.grafana}
+    if sb.app_http is not None:
+        injected["app"] = fake_app(init.app_token, sb.app_http)
     host = init.Host(
         root=sb.root,
         home=sb.home,

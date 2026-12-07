@@ -8,7 +8,9 @@ at the start of the apply; "Todo" and "Done" are the Project's own workflows. Th
 the single one linked to the repository; field and option ids are resolved from their names
 on every run, so no generated settings file is needed. Exit 2 when neither field is given,
 when a name does not resolve (the options are listed; nothing is changed) or when zero or
-several Projects are linked (they are named); exit 1 when `gh` fails.
+several Projects are linked (they are named); exit 1 when `gh` fails. Every call runs with
+the board token of `~/.claude/agent-process-board-token` alone (ADR 0050); exit 1 naming
+the file when it is missing, before any call.
 """
 
 from __future__ import annotations
@@ -35,15 +37,40 @@ def run_gh(cmd: list[str], env: dict[str, str] | None = None) -> str:
     return result.stdout
 
 
+# The variables that pick `gh`'s identity over its stored active account; a session holds
+# `GH_CONFIG_DIR` naming the App's token (ADR 0050).
+IDENTITY_VARS = ("GH_TOKEN", "GITHUB_TOKEN", "GH_CONFIG_DIR")
+
+
+def identity_env(token: str | None = None) -> dict[str, str]:
+    """This environment without `IDENTITY_VARS`, plus `GH_TOKEN` when `token` is given."""
+    env = {k: v for k, v in os.environ.items() if k not in IDENTITY_VARS}
+    return env if token is None else {**env, "GH_TOKEN": token}
+
+
 def person_env() -> dict[str, str]:
-    """This environment without `GH_TOKEN` and `GITHUB_TOKEN`, which take precedence over
-    stored credentials, so `gh` runs as its stored active account."""
-    return {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN")}
+    """This environment without `IDENTITY_VARS`, so `gh` runs as its stored active account."""
+    return identity_env()
 
 
 def person_gh(cmd: list[str]) -> str:
     """Run `gh` as its stored active account."""
     return run_gh(cmd, person_env())
+
+
+def board_token() -> str:
+    """`manual.board_token()`; its reason raises `RuntimeError` (exit 1 before any write)."""
+    import manual  # here: manual imports app_token, which imports this module
+
+    try:
+        return manual.board_token()
+    except (manual.NoAgentToken, manual.Unreadable) as exc:
+        raise RuntimeError(f"board token: {exc}") from None
+
+
+def board_gh(cmd: list[str]) -> str:
+    """Run `gh` with the board token alone: no session identity reaches a board call."""
+    return run_gh(cmd, identity_env(board_token()))
 
 
 def _json(gh: Gh, cmd: list[str]) -> Any:
@@ -173,41 +200,60 @@ def _board(gh: Gh) -> tuple[str, dict[str, Any], dict[str, dict[str, Any]]]:
     return project_owner, project, _fields(gh, project_owner, project)
 
 
-def area_options(gh: Gh = run_gh) -> list[str]:
+def area_options(board: Gh = board_gh) -> list[str]:
     """The `Area` options of the linked Project, for the planner to choose from."""
-    return list(_options(_board(gh)[2], "Area"))
+    return list(_options(_board(board)[2], "Area"))
 
 
-def check_area(area: str, gh: Gh = run_gh) -> None:
+def check_area(area: str, board: Gh = board_gh) -> None:
     """Resolve `area` on the linked Project without writing (the check before an issue exists)."""
-    _option_id(_board(gh)[2], "Area", area)
+    _option_id(_board(board)[2], "Area", area)
+
+
+def status(number: int, board: Gh = board_gh) -> str:
+    """The Status name of the issue's item on the linked Project — the one `set_status`
+    writes, matched by title (`gh issue view --json projectItems` prints one entry per
+    Project with the Project's `title`); `none` when the issue is no item of it."""
+    owner, name, projects = _repo(board)
+    linked = str(_linked_project(owner, name, projects)["title"])
+    out = board(["gh", "issue", "view", str(number), "--json", "projectItems"])
+    try:
+        items = json.loads(out)["projectItems"]
+    except (json.JSONDecodeError, KeyError, TypeError) as exc:
+        raise RuntimeError(
+            f"`gh issue view {number} --json projectItems` returned {out!r}"
+        ) from exc
+    for item in items:
+        if str(item.get("title")) == linked:
+            return str((item.get("status") or {}).get("name") or "none")
+    return "none"
 
 
 def set_status(
-    number: int, status: str | None = None, *, area: str | None = None, gh: Gh = run_gh
+    number: int, status: str | None = None, *, area: str | None = None, board: Gh = board_gh
 ) -> None:
     """Set Status and/or Area of issue `number`; every name resolves before any write."""
     if status is None and area is None:
         raise ValueError("nothing to set: give a Status, --area, or both")
-    project_owner, project, fields = _board(gh)
+    project_owner, project, fields = _board(board)
     writes = []
     for field_name, option_name in (("Status", status), ("Area", area)):
         if option_name is not None:
             option_id = _option_id(fields, field_name, option_name)
             writes.append((str(fields[field_name]["id"]), option_id))
-    item_id = _item_add(gh, project_owner, project, _issue_url(gh, number))
+    item_id = _item_add(board, project_owner, project, _issue_url(board, number))
     for field_id, option_id in writes:
-        _item_edit(gh, str(project["id"]), item_id, field_id, option_id)
+        _item_edit(board, str(project["id"]), item_id, field_id, option_id)
 
 
-def main(argv: list[str] | None = None, *, gh: Gh = run_gh) -> None:
+def main(argv: list[str] | None = None, *, board: Gh = board_gh) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("issue", type=int, help="issue number")
     parser.add_argument("status", nargs="?", help='Status option name: "Planned" or "In Progress"')
     parser.add_argument("--area", help='Area option name, e.g. "Observability"')
     ns = parser.parse_args(argv)
     try:
-        set_status(ns.issue, ns.status, area=ns.area, gh=gh)
+        set_status(ns.issue, ns.status, area=ns.area, board=board)
     except (KeyError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         sys.exit(2)

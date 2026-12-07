@@ -27,6 +27,7 @@ ALWAYS_ON = PACKAGE / "always-on.md"
 SCRIPTS = PACKAGE / "scripts"
 MOVED_SCRIPTS = {
     "activate_protection.py",
+    "app_token.py",
     "archive_change.py",
     "check_red.py",
     "dashboard.py",
@@ -403,9 +404,27 @@ def _memory_write(project: Path, separator: str = "/") -> dict:
     return {"tool_name": "Write", "tool_input": {"file_path": separator.join(parts)}}
 
 
+def _shell_read(project: Path) -> dict:
+    """A `Bash` payload of the session `session-1` reading a file of `project`."""
+    return {
+        "session_id": "session-1",
+        "tool_name": "Bash",
+        "tool_input": {"command": f"cat {project.as_posix()}/large.txt"},
+    }
+
+
 def _flagged_payloads(project: Path) -> dict[str, dict]:
     """Per matcher, a payload some plugin hook acts on inside an adopted `project`."""
-    return {**_denied_payloads(project), "Edit|Write": _memory_write(project)}
+    return {
+        **_denied_payloads(project),
+        "Edit|Write": _memory_write(project),
+        "Bash": _shell_read(project),
+    }
+
+
+def _adopt(project: Path) -> None:
+    (project / ADOPTION_MARKER).parent.mkdir(parents=True, exist_ok=True)
+    (project / ADOPTION_MARKER).write_text("", encoding="utf-8")
 
 
 def test_plugin_hooks_remind_on_memory_write_in_an_adopted_repository(tmp_path: Path) -> None:
@@ -465,11 +484,43 @@ def test_plugin_hooks_deny_navigation_in_an_adopted_repository(tmp_path: Path) -
     assert "offset" in output["permissionDecisionReason"]
 
 
-def test_plugin_hooks_allow_shell_navigation_in_an_adopted_repository() -> None:
-    """Scenario: Shell navigation — no plugin `PreToolUse` hook runs on a `Bash` call, so none
-    denies a shell read of the repository."""
-    matchers = [m for event, m, _ in _plugin_hooks() if event == "PreToolUse"]
-    assert not [m for m in matchers if re.fullmatch(m or ".*", "Bash")], matchers
+def test_plugin_hooks_allow_shell_navigation_in_an_adopted_repository(tmp_path: Path) -> None:
+    """Scenario: Shell navigation — the one plugin `PreToolUse` hook on a `Bash` call refreshes
+    the agent token and denies no shell read of the repository."""
+    _adopt(tmp_path)
+    hooks = [
+        command
+        for event, m, command in _plugin_hooks()
+        if event == "PreToolUse" and re.fullmatch(m or ".*", "Bash")
+    ]
+    assert len(hooks) == 1 and "app_token pre-bash" in hooks[0], hooks
+    extra: dict[str, str | None] = {"CLAUDE_PLUGIN_DATA": (tmp_path / "data").as_posix()}
+    result = run_plugin_hook(tmp_path, hooks[0], _shell_read(tmp_path), extra)
+    assert (result.returncode, result.stdout) == (0, ""), result.stderr
+
+
+def test_plugin_hooks_refresh_the_token_in_an_adopted_repository(tmp_path: Path) -> None:
+    """Scenario: Agent token in an adopted repository — a guarded `PreToolUse` `Bash` hook runs
+    `app_token pre-bash` with no shell pre-check, a guarded `SessionEnd` hook runs
+    `app_token end`, and the `SessionStart` entry has no matcher, so it runs after `/clear`."""
+    hooks = _plugin_hooks()
+    (read,) = [c for event, m, c in hooks if (event, m) == ("PreToolUse", "Read")]
+    pre_bash = read.replace("navigation_policy pre-read", "app_token pre-bash")
+    end = read.replace("navigation_policy pre-read", "app_token end")
+    assert [c for event, m, c in hooks if (event, m) == ("PreToolUse", "Bash")] == [pre_bash]
+    assert [c for event, _, c in hooks if event == "SessionEnd"] == [end]
+    assert not [g for g in plugin_hooks()["hooks"]["SessionStart"] if "matcher" in g]
+
+    _adopt(tmp_path)
+    session = tmp_path / "data" / "agent-gh" / "session-1"
+    extra: dict[str, str | None] = {"CLAUDE_PLUGIN_DATA": (tmp_path / "data").as_posix()}
+    result = run_plugin_hook(tmp_path, pre_bash, _shell_read(tmp_path), extra)
+    assert (result.returncode, result.stdout) == (0, ""), result.stderr
+    assert not session.exists()
+    session.mkdir(parents=True)
+    result = run_plugin_hook(tmp_path, end, {"session_id": "session-1"}, extra)
+    assert result.returncode == 0, result.stderr
+    assert not session.exists()
 
 
 def test_plugin_hooks_are_silent_outside_an_adopted_repository(tmp_path: Path) -> None:

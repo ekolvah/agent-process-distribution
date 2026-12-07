@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
 import shlex
 import shutil
@@ -15,6 +16,17 @@ from typing import Callable
 
 import pytest
 
+from tests.publisher.app_fakes import (
+    APP_ID,
+    NOW,
+    REPO,
+    TOKEN,
+    WRITE,
+    FakeCommands,
+    FakeHttp,
+    fake_app,
+    home_with_key,
+)
 from tests.publisher.init_harness import CURRENT, load_init
 from tests.publisher.plugin_harness import plugin_hooks, run_plugin_hook
 
@@ -154,8 +166,8 @@ def _start_in_project(
 ) -> str:
     """`plugin_env.main` for `session-start` in-process at the project `tmp_path/project`, named
     by `CLAUDE_PROJECT_DIR` or, `via_cwd`, by the current directory; without
-    `CLAUDE_PLUGIN_DATA`, so nothing installs. No git config of the machine applies, so the
-    identity export finds no bot and never calls `gh`; its env file is `tmp_path/env.sh`.
+    `CLAUDE_PLUGIN_DATA`, so nothing installs and the identity export has no session directory;
+    its env file is `tmp_path/env.sh`.
     Returns its stdout."""
     module, _ = _plugin_env(tmp_path, lambda *_: None)
     project = tmp_path / "project"
@@ -168,6 +180,7 @@ def _start_in_project(
     monkeypatch.syspath_prepend(str(SCRIPTS))  # as `python plugin_env.py` puts its directory first
     monkeypatch.delenv("CLAUDE_PLUGIN_DATA", raising=False)
     monkeypatch.setattr(sys, "argv", ["plugin_env.py", "session-start"])
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({"session_id": "s1"})))
     if via_cwd:
         monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
         monkeypatch.chdir(project)
@@ -228,97 +241,94 @@ def test_session_start_release_undecidable(
 
 
 IDENTITY_MARKER = "agent-process agent identity not set"
-IDENTITY_FIX = "Install step 5 of the agent-process skill"
-AGENT_TOKEN = "fake-token-123"
-Done = subprocess.CompletedProcess
-
-
-class FakeCommands:
-    """`git` and `gh` as the session-start identity export runs them in the project: the key
-    `agent-process.bot` is `bot`, `gh` holds `AGENT_TOKEN` for it, and the permission read
-    answers `permission` for a call carrying that token. `faults` replaces the answer of the
-    command it names (`bot`, `token`, `view`)."""
-
-    def __init__(self, permission: str = "WRITE", **faults: Done) -> None:
-        self.permission = permission
-        self.faults = faults
-
-    def __call__(self, program: str, *args: str, env: dict[str, str] | None = None) -> Done:
-        command = (program, *args)
-        if command == ("git", "config", "--get", "agent-process.bot"):
-            return self.faults.get("bot") or Done(command, 0, "bot\n", "")
-        if command == ("gh", "auth", "token", "--user", "bot"):
-            return self.faults.get("token") or Done(command, 0, f"{AGENT_TOKEN}\n", "")
-        assert command == ("gh", "repo", "view", "--json", "viewerPermission"), command
-        if "view" in self.faults:
-            return self.faults["view"]
-        if (env or {}).get("GH_TOKEN") != AGENT_TOKEN:
-            return Done(command, 1, "", "HTTP 401: Bad credentials\n")
-        return Done(command, 0, json.dumps({"viewerPermission": self.permission}), "")
+IDENTITY_FIX = "Install's Prepare in the agent-process skill"
+DAY = 24 * 3600
 
 
 def _export_identity(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, commands: FakeCommands, env_file: bool = True
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, missing: str = ""
 ) -> tuple[str | None, list[str]]:
-    """`plugin_env`'s identity export over `commands`; its marker and the env file's lines."""
+    """`plugin_env`'s identity export over the App doubles, into the session directory
+    `tmp_path/data/agent-gh/s1`, with the piece `missing` names absent; its marker and the
+    env file's lines."""
     module, _ = _plugin_env(tmp_path, lambda *_: None)
     monkeypatch.syspath_prepend(str(SCRIPTS))
-    path = tmp_path / "env.sh"
-    marker = module.export_identity(commands, str(path) if env_file else None)
-    return marker, path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    app_token = importlib.import_module("app_token")  # the module `plugin_env` imports
+    path = f"/repos/{REPO}/installation"
+    http = {
+        "not-installed": FakeHttp(faults={path: app_token.HttpError(404, f"GET {path}: 404")}),
+        "permission": FakeHttp({**WRITE, "actions": "read"}),
+    }.get(missing)
+    env_file = tmp_path / "env.sh"
+    marker = module.export_identity(
+        FakeCommands(app_id="" if missing == "app-id" else APP_ID),
+        None if missing == "env-file" else str(env_file),
+        None if missing == "directory" else _session(tmp_path),
+        home=home_with_key(tmp_path, missing != "key"),
+        app=fake_app(app_token, http),
+    )
+    lines = env_file.read_text(encoding="utf-8").splitlines() if env_file.exists() else []
+    return marker, lines
+
+
+def _session(tmp_path: Path, session: str = "s1") -> Path:
+    return tmp_path / "data" / "agent-gh" / session
 
 
 def test_session_start_takes_the_agent_token(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Scenario: Token taken."""
-    marker, lines = _export_identity(tmp_path, monkeypatch, FakeCommands())
+    """Scenarios: Token taken, Credentials in play — the env file names the session directory
+    the token is logged into and unsets the other identity variables; no token in it."""
+    marker, lines = _export_identity(tmp_path, monkeypatch)
     assert marker is None, marker
-    assert lines == [f"export GH_TOKEN={AGENT_TOKEN}"], lines
+    assert lines == [
+        "unset GH_TOKEN GITHUB_TOKEN",
+        f"export GH_CONFIG_DIR={shlex.quote(_session(tmp_path).as_posix())}",
+    ], lines
+    assert (_session(tmp_path) / "refresh-after").is_file()
+    assert TOKEN not in "\n".join(lines)
 
 
 @pytest.mark.parametrize(
-    ("commands", "env_file", "reason"),
+    ("case", "reason"),
     [
-        pytest.param(
-            FakeCommands(bot=Done((), 1, "", "")),
-            True,
-            "git config agent-process.bot is not set",
-            id="no-bot",
-        ),
-        pytest.param(
-            FakeCommands(
-                token=Done((), 1, "", "no oauth token found for github.com account bot\n")
-            ),
-            True,
-            "gh holds no token for bot",
-            id="no-token",
-        ),
-        pytest.param(FakeCommands("READ"), True, "bot has READ permission", id="read"),
-        pytest.param(FakeCommands("ADMIN"), True, "bot has ADMIN permission", id="admin"),
-        pytest.param(
-            FakeCommands(view=Done((), 1, "", "HTTP 502: Bad Gateway\n")),
-            True,
-            "cannot read bot's permission",
-            id="unreadable",
-        ),
-        pytest.param(FakeCommands(), False, "CLAUDE_ENV_FILE", id="no-env-file"),
+        ("app-id", "git config agent-process.app-id is not set"),
+        ("key", "~/.claude/agent-process-app.pem"),
+        ("not-installed", f"App not installed on {REPO}"),
+        ("permission", "actions: write"),
+        ("env-file", "CLAUDE_ENV_FILE"),
+        ("directory", "CLAUDE_PLUGIN_DATA"),
     ],
 )
 def test_session_start_reports_a_missing_identity(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    commands: FakeCommands,
-    env_file: bool,
-    reason: str,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: str, reason: str
 ) -> None:
     """Scenario: Identity missing — the reason and the fix, never the token."""
-    marker, lines = _export_identity(tmp_path, monkeypatch, commands, env_file)
-    assert not [line for line in lines if "GH_TOKEN" in line], lines
+    marker, lines = _export_identity(tmp_path, monkeypatch, case)
+    assert not [line for line in lines if "GH_" in line], lines
     assert marker is not None
     for named in (IDENTITY_MARKER, reason, IDENTITY_FIX):
         assert named in marker, marker
-    assert AGENT_TOKEN not in marker
+    assert TOKEN not in marker
+
+
+def test_session_start_prunes_only_week_old_session_dirs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Scenario: Session ends — session start removes only the directories whose
+    `refresh-after` passed more than seven days ago, the leftovers of sessions that never
+    ended; one that passed an hour ago belongs to a session that may still run."""
+    ages = {"week-old": 7 * DAY + 60, "six-days": 6 * DAY, "hour": 3600, "fresh": -1800}
+    for name, age in ages.items():
+        _session(tmp_path, name).mkdir(parents=True)
+        (_session(tmp_path, name) / "refresh-after").write_text(
+            str(int(NOW - age)), encoding="utf-8"
+        )
+    marker, _ = _export_identity(tmp_path, monkeypatch, "app-id")
+    assert marker is not None and IDENTITY_MARKER in marker, marker
+    left = sorted(path.name for path in (tmp_path / "data" / "agent-gh").iterdir())
+    assert left == ["fresh", "hour", "six-days"], left
 
 
 def test_session_start_reports_the_marker(
@@ -330,18 +340,19 @@ def test_session_start_reports_the_marker(
     config.write_text(_config_block(CURRENT), encoding="utf-8")
     stdout = _start_in_project(tmp_path, monkeypatch, capsys)
     for text in _texts(stdout):
-        for named in (IDENTITY_MARKER, "git config agent-process.bot is not set", IDENTITY_FIX):
+        for named in (IDENTITY_MARKER, "CLAUDE_PLUGIN_DATA", IDENTITY_FIX):
             assert named in text, text
 
 
 def test_session_start_skips_identity_outside_the_block(tmp_path: Path) -> None:
-    """Scenario: Project without the block."""
+    """Scenario: Project without the block — no identity export, no session directory."""
     result, _ = _session_start(tmp_path, "# none\n", CLAUDE_PLUGIN_DATA=None)
     assert result.returncode == 0, result.stderr
     assert IDENTITY_MARKER not in result.stdout, result.stdout
     env_file = tmp_path / "session-env.sh"
     lines = env_file.read_text(encoding="utf-8").splitlines() if env_file.exists() else []
-    assert not [line for line in lines if "GH_TOKEN" in line], lines
+    assert not [line for line in lines if "GH_" in line], lines
+    assert not (tmp_path / "data" / "agent-gh").exists()
 
 
 def test_init_imports_without_site_packages() -> None:

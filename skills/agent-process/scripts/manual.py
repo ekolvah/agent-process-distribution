@@ -13,7 +13,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Protocol, TypeVar
 
+import app_token
 import dashboard
+from set_status import _fields, identity_env
 
 T = TypeVar("T")
 
@@ -43,6 +45,8 @@ TEMPLATE_QUERY = f"query($template:String!,$source:Int!){{{TEMPLATE}}}"
 REVIEW_TOKEN = "CLAUDE_CODE_OAUTH_TOKEN"
 # The machine's token `init` sets as `REVIEW_TOKEN` (ADR 0049).
 REVIEW_TOKEN_FILE = "~/.claude/agent-process-review-token"
+# The person's classic token every board call runs with (ADR 0050).
+BOARD_TOKEN_FILE = "~/.claude/agent-process-board-token"
 GRAFANA_URL = "GRAFANA_URL"
 GRAFANA_TOKEN = "GRAFANA_SERVICE_ACCOUNT_TOKEN"
 INFINITY = "yesoreyeram-infinity-datasource"
@@ -50,10 +54,13 @@ MCP = "grafana MCP server in ~/.claude.json"
 # The line pre-commit writes into every hook it installs (observed 2026-09-30).
 PRE_COMMIT_ID = "# ID: 138fd403232d2ddd5efb44317e38bf03"
 # The fix the `agent-identity` row and the plugin's session-start identity marker name.
-IDENTITY_FIX = "Install step 5 of the agent-process skill, then restart Claude Code"
-# The agent's permission: it writes and merges through the ruleset, but cannot change it.
-AGENT_PERMISSIONS = {"WRITE", "MAINTAIN"}
-BOT_KEY = "agent-process.bot"  # the git config key naming the agent's login
+IDENTITY_FIX = "Install's Prepare in the agent-process skill, then restart Claude Code"
+BOARD_FIX = "the board-token step of Install's Prepare in the agent-process skill"
+# Whether a token can update the linked Project (the `agent-board` row).
+PROJECT_READ = (
+    "repositoryOwner(login:$owner){... on ProjectV2Owner{"
+    "projectV2(number:$number){viewerCanUpdate}}}"
+)
 PROJECT_SETTINGS = Path(".claude") / "settings.json"
 ATTRIBUTION = "OTEL_RESOURCE_ATTRIBUTES"
 
@@ -66,15 +73,6 @@ class Unreadable(Exception):
 
 class NoAgentToken(Exception):
     """Why a session takes no agent token; the message is the reason."""
-
-
-class Run(Protocol):
-    """`git` or `gh` run in the project: its completion whatever its exit code; `env` replaces
-    the environment of that call."""
-
-    def __call__(
-        self, program: str, *args: str, env: dict[str, str] | None = None
-    ) -> subprocess.CompletedProcess[str]: ...
 
 
 class Grafana(Protocol):
@@ -94,7 +92,7 @@ class Target:
     `marketplace` and `plugin` the machine should follow; `template` is the template Project's
     owner and number; `pre_commit` is the `pre-commit` on PATH, if any. `gh_write` is a `gh`
     write that raises `InstallError` on a non-zero exit; `grafana` opens a stack by URL and
-    token."""
+    token; `app` reaches the agent's GitHub App."""
 
     repo: str
     root: Path
@@ -108,6 +106,7 @@ class Target:
     marketplace: str
     plugin: str
     pre_commit: str | None
+    app: app_token.App
 
 
 def rows(t: Target) -> list[str]:
@@ -163,6 +162,7 @@ def rows(t: Target) -> list[str]:
         ),
         *_pre_push_row(t),
         *_identity_row(t),
+        *_board_row(t),
     ]
 
 
@@ -207,6 +207,15 @@ def _token_file(file: Path) -> str:
         raise Unreadable(f"{file}: {exc}") from None
 
 
+def board_token(home: Path | None = None) -> str:
+    """The token of `BOARD_TOKEN_FILE`; `NoAgentToken` naming the file and the fix when it
+    is missing or blank, `Unreadable` when it cannot be read."""
+    token = _token_file((home or Path.home()) / BOARD_TOKEN_FILE.removeprefix("~/"))
+    if not token:
+        raise NoAgentToken(f"no board token in {BOARD_TOKEN_FILE} — fix: {BOARD_FIX}")
+    return token
+
+
 def _gh_read(t: Target, *args: str, env: dict[str, str] | None = None) -> Any:
     """A `gh` read's JSON whatever its exit code (a GraphQL error beside `data` exits 1), or
     `Unreadable` with its stderr; `env` replaces the environment of that call."""
@@ -244,44 +253,69 @@ def _identity_row(t: Target) -> list[str]:
 
 
 def _identity_pending(t: Target) -> str | None:
-    """Why a session start in this clone would take no agent token (`agent_token`), or `None`
+    """Why a session start in this clone would take no App token (`installation`), or `None`
     when it would, whatever the session's `GH_TOKEN`."""
-
-    def run(
-        program: str, *args: str, env: dict[str, str] | None = None
-    ) -> subprocess.CompletedProcess[str]:
-        return t.git(*args) if program == "git" else t.gh(*args, env=env)
-
     try:
-        agent_token(run)
+        installation(t)
     except NoAgentToken as exc:
         return str(exc)
     return None
 
 
-def agent_token(run: Run) -> str:
-    """The token `gh` holds for the login `git config agent-process.bot` names, when its
-    permission on the project's repository, read with it, is write or maintain. Otherwise raises
-    `NoAgentToken` with the reason, or `Unreadable` when that permission cannot be read."""
-    bot = (run("git", "config", "--get", BOT_KEY).stdout or "").strip()
-    if not bot:
-        raise NoAgentToken(f"git config {BOT_KEY} is not set")
-    stored = run("gh", "auth", "token", "--user", bot)
-    token = (stored.stdout or "").strip()
-    if stored.returncode != 0 or not token:
-        raise NoAgentToken(f"gh holds no token for {bot}{_stderr(stored)}")
-    read = run(
-        "gh", "repo", "view", "--json", "viewerPermission", env={**os.environ, "GH_TOKEN": token}
-    )
-    try:  # a failed `gh repo view` prints no JSON
-        permission = json.loads(read.stdout)["viewerPermission"]
-    except (TypeError, KeyError, json.JSONDecodeError):
-        raise Unreadable(f"{bot}'s permission{_stderr(read)}") from None
-    if permission not in AGENT_PERMISSIONS:
-        raise NoAgentToken(
-            f"{bot} has {permission} permission on the repository, not WRITE or MAINTAIN"
-        )
-    return token
+def installation(t: Target) -> app_token.Installation:
+    """`app_token.installation` over the target's `git` and `gh`."""
+
+    def run(
+        program: str, *args: str, env: dict[str, str] | None = None, input: str | None = None
+    ) -> subprocess.CompletedProcess[str]:
+        return t.git(*args) if program == "git" else t.gh(*args, env=env)
+
+    return app_token.installation(run, t.home, t.app)
+
+
+def _board_row(t: Target) -> list[str]:
+    row = "manual agent-board: once per machine"
+    try:
+        pending = _board_pending(t)
+    except Unreadable as exc:
+        return [f"{row} -- {BOARD_FIX} (cannot read: {exc})"]
+    return [] if pending is None else [f"{row}, {pending} -- {BOARD_FIX}"]
+
+
+def _board_pending(t: Target) -> str | None:
+    """Why `set_status` would fail with the board token, or `None`: the file alone before a
+    Project is linked (a failed read of the link is the project rows' to name)."""
+    token = _token_file(t.home / BOARD_TOKEN_FILE.removeprefix("~/"))
+    if not token:
+        return f"no token in {BOARD_TOKEN_FILE}"
+    try:
+        owner, number, _ = _linked(t)
+    except Unreadable:
+        return None
+    env = identity_env(token)
+    query = f"query($owner:String!,$number:Int!){{{PROJECT_READ}}}"
+    fields = ("-f", f"owner={owner}", "-F", f"number={number}", "-f", f"query={query}")
+    read = _gh_read(t, "api", "graphql", *fields, env=env)
+    try:
+        can_update = read["data"]["repositoryOwner"]["projectV2"]["viewerCanUpdate"]
+    except (KeyError, TypeError):
+        raise Unreadable(f"the board token's Project read as {read}") from None
+    if can_update is not True:
+        return f"viewerCanUpdate false on {owner}'s Project {number}: the token lacks project"
+
+    def board(cmd: list[str]) -> str:
+        done = t.gh(*cmd[1:], env=env)
+        if done.returncode != 0 or done.stdout is None:
+            raise RuntimeError(_stderr(done).removeprefix(": ") or f"exit {done.returncode}")
+        return done.stdout
+
+    try:
+        _fields(board, owner, {"number": number})
+    except RuntimeError as exc:
+        return f"its `gh project field-list` fails: {exc}"
+    except (KeyError, TypeError) as exc:
+        raise Unreadable(f"`gh project field-list` printed an unexpected shape: {exc}") from None
+    return None
 
 
 def _stderr(done: subprocess.CompletedProcess[str]) -> str:

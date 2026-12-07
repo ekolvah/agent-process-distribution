@@ -1,6 +1,6 @@
 """The post-merge endpoints of the installer tests' `FakeGitHub` (change
-init-runs-post-merge-steps): auth accounts, auto-merge, the PR read and body edit, the
-`activate_protection` preflight, the Project role, rulesets, check runs and invitations."""
+init-runs-post-merge-steps): auto-merge, the PR read and body edit, the
+`activate_protection` preflight, rulesets and check runs."""
 
 from __future__ import annotations
 
@@ -16,35 +16,24 @@ from tests.publisher import init_harness as h
 class PostMergeGitHub:
     """Mixed into `init_harness.FakeGitHub`, whose state these handlers read and change."""
 
-    accounts: list[dict[str, Any]]
     allow_auto_merge: bool
     callers: bool
     check_runs: list[dict[str, Any]]
     default_branch: str
-    invitations: list[dict[str, Any]]
-    permissions: dict[str, str]
-    project_writers: set[str]
     pulls: list[dict[str, Any]]
     rulesets: dict[int, dict[str, Any]]
-    tokens: dict[str, str]
 
-    def _post_merge(
-        self, args: list[str], token: str | None
-    ) -> subprocess.CompletedProcess[str] | None:
+    def _post_merge(self, args: list[str]) -> subprocess.CompletedProcess[str] | None:
         """The calls of the post-merge steps (change init-runs-post-merge-steps), else None."""
         graphql = args[:2] == ["api", "graphql"]
-        if args[0] == "auth":
-            handler = self._auth
-        elif args[:2] == ["repo", "edit"]:
+        if args[:2] == ["repo", "edit"]:
             handler = self._auto_merge
         elif args[:2] in (["pr", "view"], ["pr", "edit"]):
             handler = self._pull
         elif graphql and "nameWithOwner" in args[-1]:
             handler = self._callers
-        elif graphql and "updateProjectV2Collaborators" in args[-1]:
-            handler = self._project_role
         elif args[0] == "api" and not graphql and not self._legacy_read(args):
-            return self._rest(args, token)
+            return self._rest(args)
         else:
             return None
         return handler(args)
@@ -75,34 +64,13 @@ class PostMergeGitHub:
         }
         return h._done(args, {"data": {"repository": {**read, "object": blob, "review": blob}}})
 
-    def _project_role(self, args: list[str]) -> subprocess.CompletedProcess[str]:
-        fields = dict(part.split("=", 1) for part in args[3:-1:2])
-        assert "role:WRITER" in args[-1] and fields["user"].startswith("U_"), args
-        self.project_writers.add(fields["user"].removeprefix("U_"))
-        return h._done(args, {"data": {"updateProjectV2Collaborators": {"clientMutationId": None}}})
-
-    def _auth(self, args: list[str]) -> subprocess.CompletedProcess[str]:
-        """`gh auth status --json hosts` and `gh auth token --user <login>`."""
-        if args[1] == "status":
-            assert args[2:] == ["--json", "hosts"], args
-            hosts = [
-                {**account, "host": "github.com", "state": "success"} for account in self.accounts
-            ]
-            return h._done(args, {"hosts": {"github.com": hosts}})
-        assert args[1:3] == ["token", "--user"] and len(args) == 4, args
-        if args[3] not in self.tokens:
-            return h._done(
-                args, code=1, err=f"no oauth token found for github.com account {args[3]}\n"
-            )
-        return h._done(args, out=self.tokens[args[3]] + "\n")
-
     def _legacy_read(self, args: list[str]) -> bool:
         """`repos/<owner>/<name>` and its default branch's rules, which `_repo_read` serves."""
         repo = f"repos/{h.OWNER}/{h.REPO_NAME}"
         return args in (["api", repo], ["api", f"{repo}/rules/branches/{self.default_branch}"])
 
-    def _rest(self, args: list[str], token: str | None) -> subprocess.CompletedProcess[str]:
-        """The rulesets, check runs, collaborator and invitation endpoints."""
+    def _rest(self, args: list[str]) -> subprocess.CompletedProcess[str]:
+        """The rulesets and check runs endpoints."""
         repo = f"repos/{h.OWNER}/{h.REPO_NAME}"
         method, endpoint = "GET", next(arg for arg in args[1:] if not arg.startswith("-"))
         if "-X" in args:
@@ -128,32 +96,4 @@ class PostMergeGitHub:
                 if run["name"] == unquote(endpoint.removeprefix(prefix))
             ]
             return h._done(args, {"total_count": len(runs), "check_runs": runs})
-        return self._invitations(args, token, method, endpoint)
-
-    def _invitations(
-        self, args: list[str], token: str | None, method: str, endpoint: str
-    ) -> subprocess.CompletedProcess[str]:
-        """A collaborator `PUT` and the invitee's `user/repository_invitations`."""
-        if method == "PUT" and endpoint.startswith(f"repos/{h.OWNER}/{h.REPO_NAME}/collaborators/"):
-            assert args[-2:] == ["-f", "permission=push"], args
-            invitation = {"id": 500 + len(self.invitations), "login": endpoint.rsplit("/", 1)[1]}
-            self.invitations.append(invitation)
-            return h._done(args, {"id": invitation["id"]})
-        login = next((name for name, value in self.tokens.items() if value == token), None)
-        if (method, endpoint) == ("GET", "user/repository_invitations"):
-            full_name = {"full_name": f"{h.OWNER}/{h.REPO_NAME}"}
-            mine = [
-                {"id": i["id"], "repository": full_name}
-                for i in self.invitations
-                if i["login"] == login
-            ]
-            return h._done(args, mine)
-        if method == "PATCH" and endpoint.startswith("user/repository_invitations/"):
-            (accepted,) = [
-                i for i in self.invitations if i["id"] == int(endpoint.rsplit("/", 1)[1])
-            ]
-            assert accepted["login"] == login, (args, login)
-            self.invitations.remove(accepted)
-            self.permissions[str(token)] = "WRITE"
-            return h._done(args)
         raise AssertionError(f"unexpected gh api call: {args}")

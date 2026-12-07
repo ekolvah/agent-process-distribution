@@ -655,11 +655,14 @@ def test_install_continues_past_the_installation_pr() -> None:
         "init --confirm",
         "same arguments",
         "gh auth setup-git",
-        "`manual agent-identity` row",
+        "`manual agent-identity` or `manual agent-board` row",
+        "the row's fix",
         "restart",
     ):
         assert phrase in after, phrase
     assert " 6. " not in install and "activate_protection --pr" not in install
+    for phrase in ("--agent", "agent-process.bot"):
+        assert phrase not in install, phrase
 
 
 def test_upgrade_approval_is_its_consent() -> None:
@@ -682,19 +685,3 @@ def test_upgrade_approval_is_its_consent() -> None:
         assert phrase in confirm, phrase
     for row in ("manual protection", "manual auto-merge"):
         assert row not in install, row
-
-
-def test_install_identity_step_asks_nothing() -> None:
-    """Scenario: Identity step after the merge."""
-    install = _section("Install")
-    step = install.rsplit(" 5. ", 1)[1]
-    for phrase in (
-        "without asking",
-        "gh auth status",
-        "git config --global agent-process.bot <bot>",
-    ):
-        assert phrase in step, phrase
-    for phrase in ("ask once", "Ask once", "settings.local.json"):
-        assert phrase not in step, phrase
-    dry_run = install.split("2. Run `agent-process init --dry-run` ", 1)[1].split(" 3. ", 1)[0]
-    assert "step 5" in dry_run, dry_run

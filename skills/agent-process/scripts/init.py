@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Install the agent process into the consumer repository at the current directory.
 
-Usage: python init.py [--version <x.y.z>] [--area <name>]... [--agent <login>]
-                      (--dry-run | --confirm)
+Usage: python init.py [--version <x.y.z>] [--area <name>]... (--dry-run | --confirm)
 
 The requested release owns its run. With `--version` equal to `VERSION` this file runs
 itself; otherwise it clones the requested tag into a temporary directory, removed afterwards,
@@ -12,7 +11,7 @@ and runs that tree's `init.py`, forwarding its output and exit code; `--confirm`
 in the user profile.
 
 A run first classifies every transition from observed state — `planned`, `unchanged`,
-`after-merge` (steps 24-28 before the installation PR is merged; not written) or `conflict` —
+`after-merge` (steps 24-27 before the installation PR is merged; not written) or `conflict` —
 and prints one line per transition. Any conflict exits 2 before the first write; `--dry-run`
 stops after the plan. Confirmed writes run in a fixed order and print `written` or `unchanged`:
 
@@ -50,8 +49,8 @@ stops after the plan. Confirmed writes run in a fixed order and print `written` 
                    each name's view and filter, then the options; other template views deleted
 23. task-readings-url, -token, -dashboard  from the `grafana` MCP server of `~/.claude.json`:
     the `GRAFANA_URL` variable, the token secret on standard input, the dashboard import
-24-28. protection, agent-collaborator, -project, approval-ruleset, auto-merge:
-        once the installation PR is merged, the steps of `post_merge.py`
+24-27. protection, agent-variable, approval-ruleset, auto-merge: once the installation PR is
+        merged, the steps of `post_merge.py`; the last three only with the agent's App installed
 
 Steps 14-15 are classified from `gh` reads of the repository's linked Projects and its
 owner's Projects, never from a previous run's output, so a retry reuses a copy that exists.
@@ -75,9 +74,9 @@ status line before the `manual` rows says so, as a state, not an action: the ins
 asks for no quality command. The default branch is written only by `onboarding-root`: the
 installation branch is otherwise the only push, and the Project copy and link, step 16's
 secret, step 22's `Area` options and views, the issue, the PR, step 23's variable and secret and
-steps 24-28 the only other GitHub writes.
-`AGENT_PROCESS_REPOSITORY` overrides the process repository; the
-plan then prints it as its first line.
+steps 24-27 the only other GitHub writes. Every `gh` call but the onboarding issue and PR runs
+as the person (ADR 0050). `AGENT_PROCESS_REPOSITORY` overrides the process repository; the plan
+then prints it as its first line.
 """
 
 from __future__ import annotations
@@ -91,16 +90,18 @@ import string
 import subprocess
 import sys
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+import app_token
 import manual
 import onboarding
 import post_merge
 import project_areas
 import quality
 import readings_setup
+from set_status import person_env
 from steps import InstallError, Step, run
 
 VERSION = "3.34.3"  # x-release-please-version
@@ -276,6 +277,7 @@ class Host:
     which: Callable[[str], str | None]
     on_write: Callable[[str], None]
     grafana: Callable[[str, str], manual.Grafana] = readings_setup.Client
+    app: app_token.App = field(default_factory=app_token.github_app)
 
 
 @dataclass
@@ -288,6 +290,7 @@ class Context:
     repository: str
     version: str
     grafana: Callable[[str, str], manual.Grafana] = readings_setup.Client
+    app: app_token.App = field(default_factory=app_token.github_app)
 
     @property
     def tag(self) -> str:
@@ -659,8 +662,8 @@ def _consumer_steps(ctx: Context, repo: str) -> list[Step]:
     ]
 
 
-def _gh_json(ctx: Context, *args: str) -> Any:
-    done = ctx.call("gh", *args, cwd=ctx.root)
+def _gh_json(ctx: Context, *args: str, session: bool = False) -> Any:
+    done = ctx.call("gh", *args, cwd=ctx.root, env=None if session else person_env())
     if done.stdout is None:
         raise InstallError(f"`gh {args[0]} {args[1]}` output not captured")
     try:
@@ -752,7 +755,8 @@ def _project_steps(
             listed = ", ".join(names) or "none"
             raise InstallError(f"expected one unlinked Project `{title}` of {owner}: {listed}")
         number = str(found[0].get("number"))
-        ctx.call("gh", "project", "link", number, "--owner", owner, "--repo", name, cwd=ctx.root)
+        link = ("link", number, "--owner", owner, "--repo", name)
+        ctx.call("gh", "project", *link, cwd=ctx.root, env=person_env())
         return True
 
     if len(reusable) == 1:
@@ -776,19 +780,8 @@ def _project_steps(
         )
 
     def copy() -> bool:
-        ctx.call(
-            "gh",
-            "project",
-            "copy",
-            TEMPLATE_PROJECT,
-            "--source-owner",
-            TEMPLATE_OWNER,
-            "--target-owner",
-            owner,
-            "--title",
-            title,
-            cwd=ctx.root,
-        )
+        copy = ("copy", TEMPLATE_PROJECT, "--source-owner", TEMPLATE_OWNER, "--target-owner", owner)
+        ctx.call("gh", "project", *copy, "--title", title, cwd=ctx.root, env=person_env())
         return True
 
     source = f"{TEMPLATE_OWNER} #{TEMPLATE_PROJECT}"
@@ -802,12 +795,18 @@ def _project_steps(
 
 
 def _target(ctx: Context, repo: str) -> manual.Target:
+    """The person's target; a `gh` call naming its own `env` runs with it."""
+    person = person_env()
     return manual.Target(
         repo=repo,
         root=ctx.root,
         home=ctx.home,
-        gh=lambda *args, env=None: ctx.call("gh", *args, cwd=ctx.root, env=env, check=False),
-        gh_write=lambda *args, input=None: ctx.call("gh", *args, cwd=ctx.root, input=input),
+        gh=lambda *args, env=None: ctx.call(
+            "gh", *args, cwd=ctx.root, env=env or person, check=False
+        ),
+        gh_write=lambda *args, input=None: ctx.call(
+            "gh", *args, cwd=ctx.root, input=input, env=person
+        ),
         grafana=ctx.grafana,
         git=lambda *args: ctx.git("-C", str(ctx.root), *args, check=False),
         template=(TEMPLATE_OWNER, TEMPLATE_PROJECT),
@@ -815,6 +814,7 @@ def _target(ctx: Context, repo: str) -> manual.Target:
         marketplace=MARKETPLACE,
         plugin=PLUGIN,
         pre_commit=ctx.which("pre-commit"),
+        app=ctx.app,
     )
 
 
@@ -870,7 +870,6 @@ def _parser() -> argparse.ArgumentParser:
     mode.add_argument("--dry-run", action="store_true", help="print the plan and write nothing")
     mode.add_argument("--confirm", action="store_true", help="perform the plan")
     parser.add_argument("--area", action=project_areas.Names, default=[], help="a repo area")
-    parser.add_argument("--agent", help="the agent's account among several in `gh auth status`")
     parser.add_argument("--selected-release", action="store_true", help=argparse.SUPPRESS)
     return parser
 
@@ -899,6 +898,7 @@ def install(argv: list[str], host: Host) -> int:
         repository=override or REPOSITORY,
         version=args.version,
         grafana=host.grafana,
+        app=host.app,
     )
     try:
         return _run(ctx, args, argv, host.on_write)
@@ -939,11 +939,11 @@ def _run(
         default=default,
         git=lambda *args, check=True: ctx.git("-C", str(ctx.root), *args, check=check),
         gh=lambda *args: ctx.call("gh", *args, cwd=ctx.root),
-        gh_json=lambda *args: _gh_json(ctx, *args),
+        gh_json=lambda *args: _gh_json(ctx, *args, session=True),
         empty=empty,
     )
     target = _target(ctx, repo)
-    post = post_merge.steps(target, to.branch, args.agent, linked)
+    post = post_merge.steps(target, to.branch)
     to.after_merge = [step.line for step in post if step.status == "after-merge"]
     before, after = onboarding.plan(to, planned)
     areas = project_areas.steps(target, linked, args.area)

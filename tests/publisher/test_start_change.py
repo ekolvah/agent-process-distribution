@@ -39,6 +39,7 @@ _LATER_TOKEN = f"tracking issue {ISSUE + 2}"
 
 MOVED_SCRIPTS = {
     "activate_protection.py",
+    "app_token.py",
     "archive_change.py",
     "check_red.py",
     "dashboard.py",
@@ -95,7 +96,7 @@ def test_verdict_is_rework(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -
     gh = Gh()
 
     with pytest.raises(SystemExit) as exc:
-        start_change.main(START, gh=gh, root=root)
+        start_change.main(START, gh=gh, board=gh, root=root)
 
     assert exc.value.code == 2
     assert develops(gh) == []
@@ -106,7 +107,7 @@ def test_verdict_is_rework(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -
     root = make_change(tmp_path / "tail", verdict="rework", tasks=GROUP0.format(token=PLACEHOLDER))
     gh = Gh()
     with pytest.raises(SystemExit) as exc:
-        create.main([CHANGE, "--area", "Observability"], gh=gh, root=root)
+        create.main([CHANGE, "--area", "Observability"], gh=gh, board=gh, root=root)
     assert exc.value.code == 2 and creates(gh) == []
     assert "rework" in capsys.readouterr().err
 
@@ -128,7 +129,7 @@ def test_review_not_valid(tmp_path: Path, capsys: pytest.CaptureFixture[str]) ->
     root = make_change(tmp_path / "a", tasks=GROUP0.format(token=TOKEN), review=review)
     gh = Gh()
     with pytest.raises(SystemExit) as exc:
-        start_change.main(START, gh=gh, root=root)
+        start_change.main(START, gh=gh, board=gh, root=root)
     assert exc.value.code == 2 and develops(gh) == []
     err = capsys.readouterr().err
     for message in messages:
@@ -138,7 +139,7 @@ def test_review_not_valid(tmp_path: Path, capsys: pytest.CaptureFixture[str]) ->
     root = make_change(tmp_path / "b", tasks=GROUP0.format(token=PLACEHOLDER), review=review)
     gh = Gh()
     with pytest.raises(SystemExit) as exc:
-        create.main([CHANGE, "--area", "Observability"], gh=gh, root=root)
+        create.main([CHANGE, "--area", "Observability"], gh=gh, board=gh, root=root)
     assert exc.value.code == 2 and creates(gh) == []
     err = capsys.readouterr().err
     for message in messages:
@@ -151,7 +152,7 @@ def test_plan_without_a_prior_issue(tmp_path: Path) -> None:
     create = load_script("finish_propose")
     root = make_change(tmp_path, tasks=GROUP0.format(token=PLACEHOLDER))
     gh = Gh()
-    create.main([CHANGE, "--area", "Observability"], gh=gh, root=root)
+    create.main([CHANGE, "--area", "Observability"], gh=gh, board=gh, root=root)
     assert len(creates(gh)) == 1
 
 
@@ -180,7 +181,7 @@ def test_plan_without_a_standard_approach(
         (change_dir / "proposal.md").write_text(proposal, encoding="utf-8")
         gh = Gh()
         with pytest.raises(SystemExit) as exc:
-            create.main(args, gh=gh, root=root)
+            create.main(args, gh=gh, board=gh, root=root)
         assert exc.value.code == 2, name
         assert creates(gh) == [] and gh.edits() == [], name
         assert "## Standard approach" in capsys.readouterr().err, name
@@ -194,7 +195,7 @@ def test_plan_without_a_standard_approach(
         encoding="utf-8",
     )
     gh = Gh()
-    create.main([CHANGE, "--area", "Observability"], gh=gh, root=root)
+    create.main([CHANGE, "--area", "Observability"], gh=gh, board=gh, root=root)
     assert len(creates(gh)) == 1
     assert [e[e.index("--single-select-option-id") + 1] for e in gh.edits()] == ["S_PLAN", "A_OBS"]
 
@@ -210,7 +211,7 @@ def test_addition_without_evidence(tmp_path: Path, capsys: pytest.CaptureFixture
     root = make_change(tmp_path / "a", tasks=GROUP0.format(token=TOKEN), review=review)
     gh = Gh()
     with pytest.raises(SystemExit) as exc:
-        start_change.main(START, gh=gh, root=root)
+        start_change.main(START, gh=gh, board=gh, root=root)
     assert exc.value.code == 2 and develops(gh) == []
     assert message in capsys.readouterr().err
 
@@ -218,7 +219,7 @@ def test_addition_without_evidence(tmp_path: Path, capsys: pytest.CaptureFixture
     root = make_change(tmp_path / "b", tasks=GROUP0.format(token=PLACEHOLDER), review=review)
     gh = Gh()
     with pytest.raises(SystemExit) as exc:
-        create.main([CHANGE, "--area", "Observability"], gh=gh, root=root)
+        create.main([CHANGE, "--area", "Observability"], gh=gh, board=gh, root=root)
     assert exc.value.code == 2 and creates(gh) == []
     assert message in capsys.readouterr().err
 
@@ -232,7 +233,7 @@ def test_review_without_round(tmp_path: Path, capsys: pytest.CaptureFixture[str]
     root = make_change(tmp_path, tasks=GROUP0.format(token=TOKEN), review=review)
     gh = Gh()
     with pytest.raises(SystemExit) as exc:
-        start_change.main(START, gh=gh, root=root)
+        start_change.main(START, gh=gh, board=gh, root=root)
     assert exc.value.code == 2 and develops(gh) == []
     assert "'round' is a required property" in capsys.readouterr().err
 
@@ -253,7 +254,7 @@ def test_review_approves_an_open_finding(
     root = make_change(tmp_path / "a", tasks=GROUP0.format(token=TOKEN), review=review)
     gh = Gh()
     with pytest.raises(SystemExit) as exc:
-        start_change.main(START, gh=gh, root=root)
+        start_change.main(START, gh=gh, board=gh, root=root)
     assert exc.value.code == 2 and develops(gh) == []
     assert "$.classes.length.result" in capsys.readouterr().err
 
@@ -261,7 +262,7 @@ def test_review_approves_an_open_finding(
     root = make_change(tmp_path / "b", tasks=GROUP0.format(token=PLACEHOLDER), review=review)
     gh = Gh()
     with pytest.raises(SystemExit) as exc:
-        create.main([CHANGE, "--area", "Observability"], gh=gh, root=root)
+        create.main([CHANGE, "--area", "Observability"], gh=gh, board=gh, root=root)
     assert exc.value.code == 2 and creates(gh) == []
     assert "$.classes.length.result" in capsys.readouterr().err
 
@@ -270,7 +271,7 @@ def test_review_approves_an_open_finding(
     root = make_change(tmp_path / "c", tasks=GROUP0.format(token=PLACEHOLDER), review=review)
     gh = Gh()
     with pytest.raises(SystemExit) as exc:
-        create.main([CHANGE, "--area", "Observability"], gh=gh, root=root)
+        create.main([CHANGE, "--area", "Observability"], gh=gh, board=gh, root=root)
     assert exc.value.code == 2 and creates(gh) == []
     err = capsys.readouterr().err
     assert "verdict: rework" in err and "$.classes" not in err
@@ -285,7 +286,7 @@ def test_review_validator_absent(
     monkeypatch.setitem(sys.modules, "jsonschema", None)
     gh = Gh()
     with pytest.raises(SystemExit) as exc:
-        start_change.main(START, gh=gh, root=root)
+        start_change.main(START, gh=gh, board=gh, root=root)
     assert exc.value.code == 2 and develops(gh) == []
     assert "architect review not validated" in capsys.readouterr().err
 
@@ -301,7 +302,7 @@ def test_propose_run_stopped_before_its_tail(
     root = make_change(tmp_path / "a", tasks=GROUP0.format(token=PLACEHOLDER))
     gh = Gh()
     with pytest.raises(SystemExit) as exc:
-        start_change.main(START, gh=gh, root=root)
+        start_change.main(START, gh=gh, board=gh, root=root)
     assert exc.value.code == 2 and develops(gh) == []
     assert line in capsys.readouterr().err
 
@@ -313,7 +314,7 @@ def test_propose_run_stopped_before_its_tail(
         + f"- [ ] 1.1 asserts `<N>` and `tracking issue <N>` in the rule; fixture {_LATER_TOKEN}\n",
     )
     gh = Gh(root=root)
-    start_change.main(START, gh=gh, root=root)
+    start_change.main(START, gh=gh, board=gh, root=root)
     assert develops(gh) == [["gh", "issue", "develop", "7", "--name", CHANGE]]
 
     root = make_change(
@@ -322,14 +323,14 @@ def test_propose_run_stopped_before_its_tail(
     )
     gh = Gh()
     with pytest.raises(SystemExit) as exc:
-        start_change.main(START, gh=gh, root=root)
+        start_change.main(START, gh=gh, board=gh, root=root)
     assert exc.value.code == 2 and develops(gh) == []
     assert line in capsys.readouterr().err
 
     root = make_change(tmp_path / "c", tasks=GROUP0.format(token=TOKEN))
     gh = Gh(status="Todo")
     with pytest.raises(SystemExit) as exc:
-        start_change.main(START, gh=gh, root=root)
+        start_change.main(START, gh=gh, board=gh, root=root)
     assert exc.value.code == 2 and develops(gh) == []
     err = capsys.readouterr().err
     assert line in err and "Todo" in err
@@ -337,7 +338,7 @@ def test_propose_run_stopped_before_its_tail(
     root = make_change(tmp_path / "d", tasks=GROUP0.format(token=TOKEN))
     gh = Gh(status=None)
     with pytest.raises(SystemExit) as exc:
-        start_change.main(START, gh=gh, root=root)
+        start_change.main(START, gh=gh, board=gh, root=root)
     assert exc.value.code == 2 and develops(gh) == []
     err = capsys.readouterr().err
     assert line in err and "Status: none" in err
@@ -347,13 +348,13 @@ def test_propose_run_stopped_before_its_tail(
     root = make_change(tmp_path / "e", tasks=GROUP0.format(token=TOKEN))
     gh = Gh(status=None, other_items=[("Other", "Planned")])
     with pytest.raises(SystemExit) as exc:
-        start_change.main(START, gh=gh, root=root)
+        start_change.main(START, gh=gh, board=gh, root=root)
     assert exc.value.code == 2 and develops(gh) == []
     assert "Status: none" in capsys.readouterr().err
 
     root = make_change(tmp_path / "f", tasks=GROUP0.format(token=TOKEN))
     gh = Gh(status="Planned", other_items=[("Other", "Todo")], root=root)
-    start_change.main(START, gh=gh, root=root)
+    start_change.main(START, gh=gh, board=gh, root=root)
     assert len(develops(gh)) == 1
 
 
@@ -364,7 +365,7 @@ def test_tasks_of_a_new_change_start(tmp_path: Path) -> None:
     root = make_change(tmp_path, tasks=GROUP0.format(token=TOKEN))
     gh = Gh(status="Planned", root=root)
 
-    start_change.main(START, gh=gh, root=root)
+    start_change.main(START, gh=gh, board=gh, root=root)
 
     develop = develops(gh)
     assert develop == [["gh", "issue", "develop", "7", "--name", CHANGE]]
@@ -410,7 +411,7 @@ def test_codex_carrier_is_rejected(tmp_path: Path) -> None:
     ):
         gh = Gh(status="Planned")
         with pytest.raises(SystemExit) as exc:
-            start_change.main(argv, gh=gh, root=root)
+            start_change.main(argv, gh=gh, board=gh, root=root)
         assert exc.value.code == 2, argv
         assert gh.calls == []
 
@@ -428,7 +429,7 @@ def test_interrupted_start_names_the_continuation(
     root = make_change(tmp_path / "a", tasks=GROUP0.format(token=TOKEN))
     gh = Gh(fail_on=["gh", "project", "item-edit"], root=root)
     with pytest.raises(SystemExit) as exc:
-        start_change.main(START, gh=gh, root=root)
+        start_change.main(START, gh=gh, board=gh, root=root)
     assert exc.value.code == 1
     err = capsys.readouterr().err
     assert status_path in err and '7 "In Progress"' in err and comment_cmd in err
@@ -436,7 +437,7 @@ def test_interrupted_start_names_the_continuation(
     root = make_change(tmp_path / "b", tasks=GROUP0.format(token=TOKEN))
     gh = Gh(fail_on=["gh", "issue", "comment"], root=root)
     with pytest.raises(SystemExit) as exc:
-        start_change.main(START, gh=gh, root=root)
+        start_change.main(START, gh=gh, board=gh, root=root)
     assert exc.value.code == 1
     err = capsys.readouterr().err
     assert comment_cmd in err and status_path not in err
@@ -447,7 +448,7 @@ def test_interrupted_start_names_the_continuation(
     worktree = root / ".claude" / "worktrees" / CHANGE
     gh = Gh(fail_on=["git", "-C", str(worktree), "commit"], root=root)
     with pytest.raises(SystemExit) as exc:
-        start_change.main(START, gh=gh, root=root)
+        start_change.main(START, gh=gh, board=gh, root=root)
     assert exc.value.code == 1
     err = capsys.readouterr().err
     rest = err[err.index("finish by hand") :]
@@ -465,7 +466,7 @@ def test_interrupted_start_names_the_continuation(
     root = make_change(tmp_path / "c", tasks=GROUP0.format(token=TOKEN))
     gh = Gh(fail_on=["gh", "issue", "develop"], remote_branch=True, root=root)
     with pytest.raises(SystemExit) as exc:
-        start_change.main(START, gh=gh, root=root)
+        start_change.main(START, gh=gh, board=gh, root=root)
     assert exc.value.code == 1
     err = capsys.readouterr().err
     assert switch_cmd not in err
@@ -475,7 +476,7 @@ def test_interrupted_start_names_the_continuation(
     root = make_change(tmp_path / "d", tasks=GROUP0.format(token=TOKEN))
     gh = Gh(fail_on=["gh", "issue", "develop"], remote_branch=False, root=root)
     with pytest.raises(SystemExit) as exc:
-        start_change.main(START, gh=gh, root=root)
+        start_change.main(START, gh=gh, board=gh, root=root)
     assert exc.value.code == 1
     err = capsys.readouterr().err
     assert "no branch" in err and fetch_cmd not in err and status_path not in err
@@ -537,7 +538,9 @@ def test_main_checkout_stays_clean(
             f.write("/.claude/worktrees/\n")
     monkeypatch.chdir(root)
 
-    start_change.main(START, gh=Gh(root=root, git_runner=_run), root=root)
+    start_change.main(
+        START, gh=Gh(root=root, git_runner=_run), board=Gh(root=root, git_runner=_run), root=root
+    )
 
     assert _untracked(root) == set()
     assert exclude.read_text(encoding="utf-8").splitlines().count("/.claude/worktrees/") == 1
@@ -554,7 +557,9 @@ def test_parallel_changes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.chdir(root)
     before = _untracked(root)
 
-    start_change.main(START, gh=Gh(root=root, git_runner=_run), root=root)
+    start_change.main(
+        START, gh=Gh(root=root, git_runner=_run), board=Gh(root=root, git_runner=_run), root=root
+    )
 
     after = _untracked(root)
     gone, new = before - after, after - before
@@ -576,7 +581,9 @@ def test_plan_committed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
     root = _clone(tmp_path)
     monkeypatch.chdir(root)
 
-    start_change.main(START, gh=Gh(root=root, git_runner=_run), root=root)
+    start_change.main(
+        START, gh=Gh(root=root, git_runner=_run), board=Gh(root=root, git_runner=_run), root=root
+    )
 
     worktree = str(root / ".claude" / "worktrees" / CHANGE)
     assert _git("-C", worktree, "status", "--porcelain") == ""
@@ -596,7 +603,7 @@ def test_worktree_step_fails_after_branch_exists(
     gh = Gh(fail_on=["git", "worktree", "add"], remote_branch=True, root=root)
 
     with pytest.raises(SystemExit) as exc:
-        start_change.main(START, gh=gh, root=root)
+        start_change.main(START, gh=gh, board=gh, root=root)
 
     assert exc.value.code == 1
     err = capsys.readouterr().err
@@ -632,7 +639,7 @@ def test_merged_changes_worktree(
         pr_heads={"done": tip, "dirty": tip, "open": tip},
     )
 
-    start_change.main(START, gh=gh, root=root)
+    start_change.main(START, gh=gh, board=gh, root=root)
 
     out, err = capsys.readouterr()
     assert not done.exists()
@@ -669,7 +676,7 @@ def test_merged_changes_branch(
         pr_heads={"gone": tip, "later": tip},
     )
 
-    start_change.main(START, gh=gh, root=root)
+    start_change.main(START, gh=gh, board=gh, root=root)
 
     out, err = capsys.readouterr()
     assert not _git("-C", str(root), "branch", "--list", "gone").strip()
@@ -694,7 +701,7 @@ def test_started_from_inside_the_previous_changes_worktree(
     tip = _head(main_root)
     gh = Gh(root=main_root, git_runner=_run, pr_states={"prev": "MERGED"}, pr_heads={"prev": tip})
 
-    start_change.main(START, gh=gh, root=prev)
+    start_change.main(START, gh=gh, board=gh, root=prev)
 
     out, err = capsys.readouterr()
     worktree = main_root / ".claude" / "worktrees" / CHANGE
@@ -731,7 +738,7 @@ def test_cleanup_fails(
         fail_on=["git", *command.split()],
     )
 
-    start_change.main(START, gh=gh, root=root)
+    start_change.main(START, gh=gh, board=gh, root=root)
 
     err = capsys.readouterr().err
     named = {"worktree remove": str(done), "branch -D": "done", "remote prune": "origin"}[command]
@@ -747,7 +754,7 @@ def test_worktree_listing_fails(tmp_path: Path, capsys: pytest.CaptureFixture[st
     gh = Gh(root=root, fail_on=["git", "worktree", "list"])
 
     with pytest.raises(SystemExit) as exc:
-        start_change.main(START, gh=gh, root=root)
+        start_change.main(START, gh=gh, board=gh, root=root)
 
     assert exc.value.code == 1
     assert "git worktree list" in capsys.readouterr().err
@@ -768,7 +775,7 @@ def test_exclude_fails(tmp_path: Path, capsys: pytest.CaptureFixture[str], failu
         gh = Gh(root=root, fail_on=["git", "-C", str(root.resolve()), "rev-parse"])
 
     with pytest.raises(SystemExit) as exc:
-        start_change.main(START, gh=gh, root=root)
+        start_change.main(START, gh=gh, board=gh, root=root)
 
     assert exc.value.code == 1
     err = capsys.readouterr().err
@@ -786,7 +793,7 @@ def test_plan_approved_creates_the_issue(
     root = make_change(tmp_path / "a", tasks=GROUP0.format(token=PLACEHOLDER))
     gh = Gh()
     with pytest.raises(SystemExit) as exc:
-        create.main([CHANGE], gh=gh, root=root)
+        create.main([CHANGE], gh=gh, board=gh, root=root)
     assert exc.value.code == 2 and creates(gh) == []
     # The planner chooses the area itself: the refusal lists the Project's options.
     err = capsys.readouterr().err
@@ -799,13 +806,13 @@ def test_plan_approved_creates_the_issue(
         tasks=GROUP0.format(token=TOKEN) + "- [ ] 1.1 asserts `<N>` in the rule\n",
     )
     gh = Gh()
-    create.main([CHANGE], gh=gh, root=root)
+    create.main([CHANGE], gh=gh, board=gh, root=root)
     assert creates(gh) == []
     assert [e[e.index("--single-select-option-id") + 1] for e in gh.edits()] == ["S_PLAN"]
 
     root = make_change(tmp_path / "c", tasks=GROUP0.format(token=PLACEHOLDER))
     gh = Gh()
-    create.main([CHANGE, "--area", "Observability"], gh=gh, root=root)
+    create.main([CHANGE, "--area", "Observability"], gh=gh, board=gh, root=root)
     created = creates(gh)
     assert len(created) == 1
     assert created[0][created[0].index("--title") + 1] == CHANGE
@@ -824,7 +831,7 @@ def test_plan_approved_creates_the_issue(
     root = make_change(tmp_path / "d", tasks=GROUP0.format(token=PLACEHOLDER))
     gh = Gh(fail_on=["gh", "project", "item-edit"])
     with pytest.raises(SystemExit) as exc:
-        create.main([CHANGE, "--area", "Token efficiency"], gh=gh, root=root)
+        create.main([CHANGE, "--area", "Token efficiency"], gh=gh, board=gh, root=root)
     assert exc.value.code == 1
     tasks = (root / "openspec" / "changes" / CHANGE / "tasks.md").read_text(encoding="utf-8")
     assert TOKEN in tasks
@@ -840,13 +847,13 @@ def test_existing_tracking_issue(tmp_path: Path, capsys: pytest.CaptureFixture[s
     root = make_change(tmp_path / "a", tasks=GROUP0.format(token=TOKEN))
     gh = Gh()
     with pytest.raises(SystemExit) as exc:
-        create.main([CHANGE, "--area", "Observability"], gh=gh, root=root)
+        create.main([CHANGE, "--area", "Observability"], gh=gh, board=gh, root=root)
     assert exc.value.code == 2 and gh.edits() == [] and creates(gh) == []
     assert "area is set at creation" in capsys.readouterr().err
 
     root = make_change(tmp_path / "b", tasks=GROUP0.format(token=TOKEN))
     gh = Gh()
-    create.main([CHANGE], gh=gh, root=root)
+    create.main([CHANGE], gh=gh, board=gh, root=root)
     assert creates(gh) == []
     assert [e[e.index("--single-select-option-id") + 1] for e in gh.edits()] == ["S_PLAN"]
 
@@ -862,7 +869,7 @@ def test_area_field_drift_creates_no_issue(
     root = make_change(tmp_path / "a", tasks=GROUP0.format(token=PLACEHOLDER))
     gh = Gh()
     with pytest.raises(SystemExit) as exc:
-        create.main([CHANGE, "--area", "Urgent"], gh=gh, root=root)
+        create.main([CHANGE, "--area", "Urgent"], gh=gh, board=gh, root=root)
     assert exc.value.code == 2 and creates(gh) == [] and gh.edits() == []
     err = capsys.readouterr().err
     assert "Urgent" in err and "Observability" in err and "Distribution" in err
@@ -871,7 +878,7 @@ def test_area_field_drift_creates_no_issue(
     root = make_change(tmp_path / "b", tasks=GROUP0.format(token=PLACEHOLDER))
     gh = Gh(fields=NO_AREA)
     with pytest.raises(SystemExit) as exc:
-        create.main([CHANGE, "--area", "Observability"], gh=gh, root=root)
+        create.main([CHANGE, "--area", "Observability"], gh=gh, board=gh, root=root)
     assert exc.value.code == 2 and creates(gh) == [] and gh.edits() == []
     assert "no field 'Area'" in capsys.readouterr().err
     assert PLACEHOLDER in (root / tasks_md).read_text(encoding="utf-8")
@@ -927,7 +934,7 @@ def test_release_drift(
         )
         gh = Gh(status="Planned")
         with pytest.raises(SystemExit) as exc:
-            module.main(_SCRIPTS[script], gh=gh, root=root)
+            module.main(_SCRIPTS[script], gh=gh, board=gh, root=root)
         err = capsys.readouterr().err
         assert exc.value.code == 2, err
         assert gh.calls == []
