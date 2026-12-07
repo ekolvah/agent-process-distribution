@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any, Callable, Protocol
 
 import manual
+import tls
 from set_status import identity_env
 
 APP_ID_KEY = "agent-process.app-id"  # the git config key naming the App
@@ -104,7 +105,7 @@ class _Http:
             },
         )
         try:
-            with urllib.request.urlopen(request, timeout=60) as response:
+            with tls.urlopen(request) as response:
                 return json.loads(response.read())
         except urllib.error.HTTPError as exc:
             lines = exc.read().decode("utf-8", "replace").strip().splitlines()

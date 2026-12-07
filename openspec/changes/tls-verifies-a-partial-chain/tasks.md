@@ -9,8 +9,8 @@
 
 ## 2. Implementation
 
-- [ ] 2.1 Add `skills/agent-process/scripts/tls.py` per design D1, and add `tls.py` to the list of the skill's scripts in `tests/publisher/test_plugin.py` and `tests/publisher/test_start_change.py`; verify `python -m pytest tests/publisher/test_plugin.py tests/publisher/test_start_change.py -q` is green
-- [ ] 2.2 In `app_token._Http.call` and `readings_setup.Client._call` replace `urllib.request.urlopen(request, timeout=60)` with `tls.urlopen(request)`; verify `python -m pytest tests/publisher/test_tls.py tests/publisher/test_app_token.py -q` is green and, on this Windows machine with Python 3.12, `tls.urlopen` of `https://api.github.com/zen` answers under `PYTHONHASHSEED` 0, 2 and 3 (the seeds of the reproduction); commit 2.1–2.2 with their ticks
+- [x] 2.1 Add `skills/agent-process/scripts/tls.py` per design D1, and add `tls.py` to the list of the skill's scripts in `tests/publisher/test_plugin.py` and `tests/publisher/test_start_change.py`; verify `python -m pytest tests/publisher/test_plugin.py tests/publisher/test_start_change.py -q` is green
+- [x] 2.2 In `app_token._Http.call` and `readings_setup.Client._call` replace `urllib.request.urlopen(request, timeout=60)` with `tls.urlopen(request)`; verify `python -m pytest tests/publisher/test_tls.py tests/publisher/test_app_token.py -q` is green and, on this Windows machine with Python 3.12, `tls.urlopen` of `https://api.github.com/zen` answers under `PYTHONHASHSEED` 0, 2 and 3 (the seeds of the reproduction); commit 2.1–2.2 with their ticks
 
 ## 3. Verify
 

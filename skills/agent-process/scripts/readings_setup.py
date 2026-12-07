@@ -15,6 +15,7 @@ from typing import Any
 
 import dashboard
 import manual
+import tls
 from steps import InstallError, Step
 
 
@@ -33,7 +34,7 @@ class Client:
             headers={"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"},
         )
         try:
-            with urllib.request.urlopen(request, timeout=60) as response:
+            with tls.urlopen(request) as response:
                 return json.loads(response.read())
         except urllib.error.HTTPError as exc:
             lines = exc.read().decode("utf-8", "replace").strip().splitlines()
