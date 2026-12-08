@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.36.0](https://github.com/ekolvah/agent-process-distribution/compare/v3.35.1...v3.36.0) (2026-12-08)
+
+
+### Features
+
+* auto-merge-every-pr ([#548](https://github.com/ekolvah/agent-process-distribution/issues/548)) ([dff500d](https://github.com/ekolvah/agent-process-distribution/commit/dff500d92018862381a28b7e7e0c927aa3c64aa9))
+
+
+### Bug Fixes
+
+* parallel-pytest ([#549](https://github.com/ekolvah/agent-process-distribution/issues/549)) ([5bc2942](https://github.com/ekolvah/agent-process-distribution/commit/5bc294294921a85857c3a7a703a513f1a90ba5c7))
+* session-identity-gates-on-the-workflow ([#551](https://github.com/ekolvah/agent-process-distribution/issues/551)) ([97ff763](https://github.com/ekolvah/agent-process-distribution/commit/97ff7637e1e48bd207bb5928f91fa3bc8a05a540))
+
 ## [3.35.1](https://github.com/ekolvah/agent-process-distribution/compare/v3.35.0...v3.35.1) (2026-12-08)
 
 
