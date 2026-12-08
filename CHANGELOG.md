@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.35.1](https://github.com/ekolvah/agent-process-distribution/compare/v3.35.0...v3.35.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* app-opens-the-installation-pr ([#542](https://github.com/ekolvah/agent-process-distribution/issues/542)) ([c77fb20](https://github.com/ekolvah/agent-process-distribution/commit/c77fb20664b4d6ac2c105d536b5e2deaf3ed178f))
+* tls-verifies-a-partial-chain ([#541](https://github.com/ekolvah/agent-process-distribution/issues/541)) ([1a2d246](https://github.com/ekolvah/agent-process-distribution/commit/1a2d246403a207171cdca65a4f68afd01f8538ab))
+
 ## [3.35.0](https://github.com/ekolvah/agent-process-distribution/compare/v3.34.3...v3.35.0) (2026-12-07)
 
 
