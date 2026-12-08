@@ -30,7 +30,6 @@ from tests.publisher.init_harness import (
     BRANCH,
     CURRENT,
     HOST,
-    LABELS,
     OTHER,
     ROOT,
     Runner,
@@ -46,7 +45,7 @@ from tests.publisher.init_harness import (
     snapshot,
     transitions,
 )
-from tests.publisher.init_reads import AFTER_MERGE
+from tests.publisher.init_reads import AFTER_MERGE, LABELS
 
 
 def _home(sb: Sandbox) -> dict[str, Any]:

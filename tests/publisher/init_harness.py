@@ -234,6 +234,7 @@ class FakeGitHub(PostMergeGitHub, AgentGitHub):
         self.tokened: list[tuple[str, list[str]]] = []
         self.calls: list[tuple[list[str], dict[str, str] | None]] = []
         self.rulesets: dict[int, dict[str, Any]] = {}
+        self.environments: dict[str, dict[str, Any]] = {}
         self.check_runs = [check_run(name) for name in CHECK_APPS]
         self.callers = True
         self.board: dict[str, frozenset[str]] = {BOARD_TOKEN: BOARD_SCOPES}
@@ -281,7 +282,7 @@ class FakeGitHub(PostMergeGitHub, AgentGitHub):
         if args[:3] == ["auth", "login", "--with-token"]:
             return self._login(args, input, env)
         return (
-            self._post_merge(args)
+            self._post_merge(args, input)
             or self._agent_route(args, token)
             or self._route(args, input, token)
         )
@@ -915,38 +916,6 @@ def tag_commit(sb: Sandbox, tag: str) -> str:
 
 # Names shared by the `test_init*.py` modules.
 
-LABELS = [
-    "onboarding-branch",
-    "openspec",
-    "config",
-    "workflow",
-    "review",
-    "task-readings",
-    "dependabot",
-    "quality",
-    "pre-commit",
-    "settings",
-    "check",
-    "rules",
-    "project-copy",
-    "project-link",
-    "onboarding-commit",
-    "onboarding-issue",
-    "onboarding-push",
-    "onboarding-pr",
-    "pre-push",
-]
-CONSUMER_FILES = {
-    ".github/workflows/agent-process.yml",
-    ".github/workflows/agent-review.yml",
-    ".github/workflows/task-readings.yml",
-    ".github/dependabot.yml",
-    ".pre-commit-config.yaml",
-    ".github/agent-process-quality.json",
-    ".claude/settings.json",
-    ".claude/agent-process-check.py",
-    ".claude/rules/agent-process.md",
-}
 MARKETPLACE = "agent-process-marketplace"
 PLUGIN = "agent-process@agent-process-marketplace"
 CHECK_COMMAND = (

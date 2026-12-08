@@ -11,7 +11,7 @@ from typing import Callable
 
 import pytest
 
-from tests.publisher.app_fakes import KEY_TEXT, SLUG, TOKEN, WRITE
+from tests.publisher.app_fakes import CLIENT_ID, KEY_TEXT, SLUG, TOKEN, WRITE
 from tests.publisher.init_harness import (
     BOARD_TOKEN,
     HOST,
@@ -31,6 +31,7 @@ from tests.publisher.init_harness import (
 )
 from tests.publisher.init_reads import (
     APPROVAL,
+    CUSTOM_BRANCHES,
     TEMPLATES,
     _done_states,
     _gh_kind,
@@ -221,10 +222,10 @@ def _board_env(env: dict[str, str] | None) -> bool:
 
 # --- the post-merge steps (change init-runs-post-merge-steps) ----------------------------
 
-POST_MERGE = ["protection", "agent-variable", "approval-ruleset", "auto-merge"]
+POST_MERGE = ["protection", "agent-variable", "approval-ruleset", "auto-merge", "merge-app"]
 PROCESS_RULESET = json.loads((TEMPLATES / "ruleset.json").read_text(encoding="utf-8"))
 # Words only a post-merge transition's or a Project's `gh` call carries.
-PERSON_CALLS = ("rulesets", "check-runs", "projectsV2", "projectV2", "ProjectV2")
+PERSON_CALLS = ("rulesets", "check-runs", "environments", "projectsV2", "projectV2", "ProjectV2")
 
 
 def _person_call(args: list[str]) -> bool:
@@ -317,7 +318,8 @@ def test_post_merge_steps_are_written(
     statuses = _post_merge(out)
     assert [label for status, label in statuses if status == "written"] == POST_MERGE, out
     _secret_free(printed.out + printed.err)
-    assert _non_reads(runner) == sorted(["ruleset", "ruleset", "variable", "auto-merge"])
+    writes = ["ruleset", "ruleset", "variable", "auto-merge", "variable", "environment"]
+    assert _non_reads(runner) == sorted([*writes, "environment", "secret"])
     assert not _pushes(runner)
     github = sandbox.github
     names = {ruleset["name"] for ruleset in github.rulesets.values()}
@@ -340,6 +342,64 @@ def test_post_merge_steps_are_written(
     out = capfd.readouterr().out
     # A confirmed run prints each step when classified and again when performed.
     assert _post_merge(out) == [("unchanged", label) for label in POST_MERGE] * 2, out
+    assert _non_reads(runner) == []
+
+
+def test_merge_app_set(sandbox: Sandbox, capfd: pytest.CaptureFixture[str]) -> None:
+    """Scenario: After the merge — `merge-app` sets the App's client id, the environment
+    `auto-merge` deploying only from the default branch, and its key on standard input."""
+    init = load_init()
+    agent_app(sandbox)
+    _merged(init, sandbox)
+    runner = Runner(init, HOST, sandbox.github)
+    capfd.readouterr()
+    assert install(init, sandbox, "--confirm", runner=runner) == 0
+    printed = capfd.readouterr()
+    assert ("written", "merge-app") in _post_merge(printed.out), printed.out
+    github = sandbox.github
+    assert github.variables["AGENT_APP_CLIENT_ID"] == CLIENT_ID
+    assert github.environments == {
+        "auto-merge": {
+            "policy": CUSTOM_BRANCHES,
+            "branches": [github.default_branch],
+            "secrets": {"AGENT_APP_KEY": KEY_TEXT},
+        }
+    }
+    _secret_free(printed.out + printed.err)
+    assert not [args for args, _ in github.calls if any(KEY_TEXT in arg for arg in args)]
+
+
+def test_merge_app_unchanged(sandbox: Sandbox, capfd: pytest.CaptureFixture[str]) -> None:
+    """Scenario: Upgrade with the steps done — the client id, the environment and its secret
+    read as planned: `unchanged`, no write."""
+    init = load_init()
+    agent_app(sandbox)
+    _merged(init, sandbox)
+    _done_states(sandbox)
+    runner = Runner(init, HOST, sandbox.github)
+    capfd.readouterr()
+    assert install(init, sandbox, "--confirm", runner=runner) == 0
+    out = capfd.readouterr().out
+    assert ("unchanged", "merge-app") in _post_merge(out), out
+    assert _non_reads(runner) == []
+
+
+def test_merge_app_other_branch_is_a_conflict(
+    sandbox: Sandbox, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """An environment `auto-merge` that also deploys from another branch is a `conflict`
+    naming it: the key would reach that branch's workflows."""
+    init = load_init()
+    agent_app(sandbox)
+    _merged(init, sandbox)
+    _done_states(sandbox)
+    sandbox.github.environments["auto-merge"]["branches"].append("release")
+    runner = Runner(init, HOST, sandbox.github)
+    capfd.readouterr()
+    assert install(init, sandbox, "--confirm", runner=runner) == 2
+    out = capfd.readouterr().out
+    (line,) = [ln for ln in out.splitlines() if ln.startswith("conflict merge-app: ")]
+    assert "release" in line, line
     assert _non_reads(runner) == []
 
 

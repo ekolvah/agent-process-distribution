@@ -517,10 +517,11 @@ def _project_state(t: Target, owner: str, number: int, url: str | None) -> tuple
     return missing, found
 
 
-def _names(t: Target, kind: str) -> dict[str, str]:
-    """The repository's Actions `secret` names, or `variable` names with their values."""
+def _names(t: Target, kind: str, *scope: str) -> dict[str, str]:
+    """The repository's Actions `secret` names, or `variable` names with their values; `scope`
+    narrows the list, as `--env <name>` does."""
     fields = "name,value" if kind == "variable" else "name"
-    data = _gh_read(t, kind, "list", "--repo", t.repo, "--json", fields)
+    data = _gh_read(t, kind, "list", *scope, "--repo", t.repo, "--json", fields)
     try:
         return {str(item["name"]): str(item.get("value", "")) for item in data}
     except (AttributeError, KeyError, TypeError):

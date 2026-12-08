@@ -1,7 +1,7 @@
 """The post-merge steps of `init.py` (design D1-D6 of init-runs-post-merge-steps); not a
 command. Once the installation PR reads `MERGED`, a confirmed run writes `protection`, then,
-with the App installed on the repository, `agent-variable`, `approval-ruleset` and
-`auto-merge`; before the merge each `planned` one reads `after-merge`. Every call runs as the
+with the App installed on the repository, `agent-variable`, `approval-ruleset`, `auto-merge`
+and `merge-app`; before the merge each `planned` one reads `after-merge`. Every call runs as the
 person, without the session's identity variables (ADR 0050)."""
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ import tempfile
 from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, NamedTuple
 
 import activate_protection
 import app_token
@@ -25,6 +25,12 @@ from steps import InstallError, Step
 # The repository variable naming the one bot `agent-review` admits: the App's slug.
 AGENT_BOT = "AGENT_BOT"
 APPROVAL = Path(__file__).resolve().parent.parent / "templates" / "approval_ruleset.json"
+# What `auto-merge.yml` mints the App's token from: its client id, and its key as the secret of
+# an environment only the default branch deploys from (ADR 0051).
+CLIENT_ID = "AGENT_APP_CLIENT_ID"
+APP_KEY = "AGENT_APP_KEY"
+MERGE_ENV = "auto-merge"
+CUSTOM = {"protected_branches": False, "custom_branch_policies": True}
 
 
 class _Gh:
@@ -56,6 +62,7 @@ class _Run:
     pr: int | None
     repository: dict[str, Any] | manual.Unreadable
     slug: str = ""
+    client_id: str = ""
 
 
 def steps(t: manual.Target, branch: str) -> list[Step]:
@@ -68,7 +75,8 @@ def steps(t: manual.Target, branch: str) -> list[Step]:
     run = _Run(t, _Gh(t), pr, manual._kept(lambda: _repository(t)))
     classifiers: list[tuple[str, Callable[[_Run], Step]]] = [("protection", _protection)]
     try:
-        run.slug = manual.installation(t).slug
+        installed = manual.installation(t)
+        run.slug, run.client_id = installed.slug, installed.client_id
     except (manual.NoAgentToken, manual.Unreadable):
         pass  # the `agent-identity` row prints the reason
     else:
@@ -76,6 +84,7 @@ def steps(t: manual.Target, branch: str) -> list[Step]:
             ("agent-variable", _variable),
             ("approval-ruleset", _approval),
             ("auto-merge", _auto_merge),
+            ("merge-app", _merge_app),
         ]
     return [_classified(label, run, classify) for label, classify in classifiers]
 
@@ -241,6 +250,89 @@ def _auto_merge(run: _Run) -> Step:
         return True
 
     return Step("auto-merge", "planned", f"allow auto-merge on {repo}", apply)
+
+
+class _MergeState(NamedTuple):
+    variable: str | None  # AGENT_APP_CLIENT_ID
+    policy: Any  # the environment's deployment branch policy; None without the environment
+    branches: list[str]  # the branches it deploys from
+    secrets: set[str]  # its secret names
+
+
+def _listed(run: _Run, endpoint: str, field: str) -> list[dict[str, Any]]:
+    """A REST list of one page, or `Unreadable` when it holds more than that page."""
+    data = manual._gh_read(run.t, "api", endpoint)
+    items = data.get(field) if isinstance(data, dict) else None
+    if (
+        not isinstance(items, list)
+        or not all(isinstance(item, dict) and isinstance(item.get("name"), str) for item in items)
+        or data.get("total_count") != len(items)
+    ):
+        raise manual.Unreadable(f"`gh api {endpoint}` printed an unexpected shape: {data}")
+    return items
+
+
+def _merge_state(run: _Run, env: str) -> _MergeState:
+    variable = manual._names(run.t, "variable").get(CLIENT_ID)
+    listed = _listed(run, f"repos/{run.t.repo}/environments", "environments")
+    found = [item for item in listed if item["name"] == MERGE_ENV]
+    if not found:
+        return _MergeState(variable, None, [], set())
+    policy = found[0].get("deployment_branch_policy")
+    branches = []
+    if policy == CUSTOM:
+        listed = _listed(run, f"{env}/deployment-branch-policies", "branch_policies")
+        branches = [item["name"] for item in listed]
+    secrets = set(manual._names(run.t, "secret", "--env", MERGE_ENV))
+    return _MergeState(variable, policy, branches, secrets)
+
+
+def _merge_app(run: _Run) -> Step:
+    repo, branch = run.t.repo, manual._ok(run.repository)["default_branch"]
+    env = f"repos/{repo}/environments/{MERGE_ENV}"
+    state = _merge_state(run, env)
+    others = [name for name in state.branches if name != branch]
+    if others:
+        detail = f"environment {MERGE_ENV} also deploys from {', '.join(others)}"
+        return Step("merge-app", "conflict", f"{detail}: its key would reach their workflows")
+    summary = (
+        f"{CLIENT_ID}, environment {MERGE_ENV} deploying from {branch} only, and its {APP_KEY}"
+    )
+
+    def done(found: _MergeState) -> bool:
+        return (
+            found.variable == run.client_id
+            and found.policy == CUSTOM
+            and found.branches == [branch]
+            and APP_KEY in found.secrets
+        )
+
+    if done(state):
+        return Step("merge-app", "unchanged", f"{summary} on {repo}")
+
+    def apply() -> bool:
+        if state.variable != run.client_id:
+            run.gh(["gh", "variable", "set", CLIENT_ID, "--body", run.client_id, "--repo", repo])
+        if state.policy != CUSTOM:
+            run.gh(
+                ["gh", "api", "-X", "PUT", env]
+                + ["-F", "deployment_branch_policy[protected_branches]=false"]
+                + ["-F", "deployment_branch_policy[custom_branch_policies]=true"]
+            )
+        if branch not in state.branches:
+            policies = f"{env}/deployment-branch-policies"
+            run.gh(
+                ["gh", "api", "-X", "POST", policies, "-f", f"name={branch}", "-f", "type=branch"]
+            )
+        if APP_KEY not in state.secrets:
+            key = app_token._key(run.t.home).read_text(encoding="utf-8")
+            # The key on standard input, never in argv; a failed write raises InstallError.
+            run.t.gh_write("secret", "set", APP_KEY, "--env", MERGE_ENV, "--repo", repo, input=key)
+        if not done(_merge_state(run, env)):
+            raise InstallError(f"merge-app: {repo} does not read {summary}")
+        return True
+
+    return Step("merge-app", "planned", f"set {summary} on {repo}", apply)
 
 
 if __name__ == "__main__":

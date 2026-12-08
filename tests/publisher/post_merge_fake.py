@@ -1,6 +1,7 @@
 """The post-merge endpoints of the installer tests' `FakeGitHub` (change
 init-runs-post-merge-steps): auto-merge, the PR read and body edit, the
-`activate_protection` preflight, rulesets and check runs."""
+`activate_protection` preflight, rulesets and check runs; the environments, their branch
+policies and secrets of `merge-app` (change auto-merge-every-pr)."""
 
 from __future__ import annotations
 
@@ -20,12 +21,17 @@ class PostMergeGitHub:
     callers: bool
     check_runs: list[dict[str, Any]]
     default_branch: str
+    environments: dict[str, dict[str, Any]]
     pulls: list[dict[str, Any]]
     rulesets: dict[int, dict[str, Any]]
 
-    def _post_merge(self, args: list[str]) -> subprocess.CompletedProcess[str] | None:
+    def _post_merge(
+        self, args: list[str], input: str | None = None
+    ) -> subprocess.CompletedProcess[str] | None:
         """The calls of the post-merge steps (change init-runs-post-merge-steps), else None."""
         graphql = args[:2] == ["api", "graphql"]
+        if args[0] == "secret" and "--env" in args:
+            return self._environment_secret(args, input)
         if args[:2] == ["repo", "edit"]:
             handler = self._auto_merge
         elif args[:2] in (["pr", "view"], ["pr", "edit"]):
@@ -42,6 +48,47 @@ class PostMergeGitHub:
         assert args[2:] == [f"{h.OWNER}/{h.REPO_NAME}", "--enable-auto-merge"], args
         self.allow_auto_merge = True
         return h._done(args)
+
+    def _environment_secret(
+        self, args: list[str], input: str | None
+    ) -> subprocess.CompletedProcess[str]:
+        """`gh secret list --env E --repo R --json name` and `gh secret set NAME --env E --repo R`,
+        the value on standard input; GitHub has no secrets of an environment that does not exist."""
+        repo = f"{h.OWNER}/{h.REPO_NAME}"
+        if args[1] == "list":
+            assert args[2] == "--env" and args[4:] == ["--repo", repo, "--json", "name"], args
+            names = sorted(self.environments[args[3]]["secrets"])
+            return h._done(args, [{"name": name} for name in names])
+        assert args[1] == "set" and args[3] == "--env" and args[5:] == ["--repo", repo], args
+        assert input is not None, args
+        self.environments[args[4]]["secrets"][args[2]] = input
+        return h._done(args, out=f"Set Actions secret {args[2]} for {args[4]}\n")
+
+    def _environment(
+        self, args: list[str], method: str, name: str, rest: str
+    ) -> subprocess.CompletedProcess[str]:
+        """`PUT environments/<name>` with custom branch policies, and the GET and POST of its
+        `deployment-branch-policies`, as the REST API serves them."""
+        custom = {"protected_branches": False, "custom_branch_policies": True}
+        if (method, rest) == ("PUT", ""):
+            fields = [arg for arg in args[args.index("-X") + 3 :] if arg != "-F"]
+            assert fields == [
+                "deployment_branch_policy[protected_branches]=false",
+                "deployment_branch_policy[custom_branch_policies]=true",
+            ], args
+            environment: dict[str, Any] = {"policy": None, "branches": [], "secrets": {}}
+            self.environments.setdefault(name, environment)["policy"] = custom
+            return h._done(args, {"name": name, "deployment_branch_policy": custom})
+        assert rest == "deployment-branch-policies", args
+        environment = self.environments[name]
+        if method == "GET":
+            branches = environment["branches"]
+            policies = [{"id": i, "name": b, "type": "branch"} for i, b in enumerate(branches)]
+            return h._done(args, {"total_count": len(policies), "branch_policies": policies})
+        assert method == "POST" and environment["policy"] == custom, (args, environment)
+        assert args[-4:] == ["-f", f"name={self.default_branch}", "-f", "type=branch"], args
+        environment["branches"].append(self.default_branch)
+        return h._done(args, {"name": self.default_branch, "type": "branch"})
 
     def _pull(self, args: list[str]) -> subprocess.CompletedProcess[str]:
         """`gh pr view <N> --json headRefOid,baseRefName` and `gh pr edit <N> --repo R --body B`."""
@@ -88,6 +135,15 @@ class PostMergeGitHub:
             return h._done(args, self.rulesets[ruleset_id])
         if method == "GET" and endpoint.startswith(f"{repo}/rulesets/"):
             return h._done(args, self.rulesets[int(endpoint.rsplit("/", 1)[1])])
+        if (method, endpoint) == ("GET", f"{repo}/environments"):
+            listed = [
+                {"name": name, "deployment_branch_policy": environment["policy"]}
+                for name, environment in self.environments.items()
+            ]
+            return h._done(args, {"total_count": len(listed), "environments": listed})
+        if endpoint.startswith(f"{repo}/environments/"):
+            name, _, rest = endpoint.removeprefix(f"{repo}/environments/").partition("/")
+            return self._environment(args, method, name, rest)
         prefix = f"{repo}/commits/{h.HEAD_SHA}/check-runs?check_name="
         if method == "GET" and endpoint.startswith(prefix):
             runs = [

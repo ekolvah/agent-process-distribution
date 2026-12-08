@@ -1,0 +1,41 @@
+{
+  "verdict": "approve",
+  "round": 4,
+  "reviewer": "architect-reviewer",
+  "reasoning": "The round-3 finding is resolved. The Migration Plan explains why init writes nothing in this repository and names the person's one-time commands. Task 5.1 puts those commands in the PR report with the client id filled in. Proposal Why now names the default-branch-only environment secret. No class has an open finding.",
+  "classes": {
+    "simpler": {
+      "evidence": "D1 (workflow vs session hook), D2 (pull_request_target only), D3 (GITHUB_TOKEN rejected: its merge starts no task-readings run), D3a (a repository secret rejected: any pushed branch's workflow reads it). Each rejected alternative fails a stated goal.",
+      "result": "ok"
+    },
+    "map": {
+      "evidence": "tasks.md map covers every delta scenario: render and App key missing go to test_auto_merge_workflow.py; the footprint scenarios to init_harness.py and test_plugin.py; Before the merge, Upgrade with the steps done, After the merge and Quality not observed to test_init_post_merge.py, including test_merge_app_set and test_merge_app_unchanged, which now assert the environment and its branch policy. 'live: design Risks' now points at the third Risk.",
+      "result": "ok"
+    },
+    "red": {
+      "evidence": "Tasks 1.1-1.2 write the four new tests and the list edits. Task 1.3 runs check_red and commits RED before Group 2.",
+      "result": "ok"
+    },
+    "platform": {
+      "evidence": "Round-2 finding resolved: D3 now rests on the GITHUB_TOKEN page sentence that an App installation token's events start workflows, and the third Risk checks the first merged PR for its task-readings run. D3a cites the environments page (secrets reach only jobs that name the environment, and deployment branches limit refs). For the pull_request_target ref being the default branch, it cites the events page sentence 'runs in the context of the default branch of the base repository'. create-github-app-token v3.4.0 action.yml has `client-id` as the current input. A job that names a missing environment creates it without a policy or secret; the guard then warns (D5), and merge-app's 'environment allows only the default branch' check plans the policy write.",
+      "result": "ok"
+    },
+    "replaced": {
+      "evidence": "Round-2 finding resolved: D3a narrows the key from a repository secret to the `auto-merge` environment, deployable from the default branch only, and the spec, merge-app and tests carry it. Failure modes listed: missing (D5); rotated, revoked or uninstalled (Risks, with the `--env auto-merge` delete and an init rerun). Proposal Why now names the secret of a default-branch-only environment.",
+      "result": "ok"
+    },
+    "catcher": {
+      "evidence": "Round-3 finding resolved. design.md Migration Plan says this repository has no merged installation PR, so _merged (post_merge.py:135-141) finds no merged PR and _classified (post_merge.py:153-154) turns merge-app into `after-merge`. It names the person's one-time commands instead: `gh variable set AGENT_APP_CLIENT_ID`, the environment PUT with a custom deployment branch policy, the `main` deployment-branch-policy POST, and `gh secret set AGENT_APP_KEY --env auto-merge`. Task 5.1 puts them in the PR report with the client id filled in. Consumers get merge-app from their upgrade PR's post-merge run. A missing key warns and succeeds (D5). A stale key turns the check red, and the agent reports it to the person rather than starting a fixing round (Risks).",
+      "result": "ok"
+    },
+    "length": {
+      "evidence": "ADDED requirement: about 130 words. test_auto_merge_workflow_render asserts the triggers, types, draft and fork guards, environment, no checkout, client-id and private-key sources, and the command and flags. test_app_key_missing asserts the degraded path. That is about 120 words asserted. MODIFIED merge-app clause (about 70 words), asserted by test_merge_app_set/unchanged: the variable, the environment policy, the secret on stdin, unchanged. The private-key sentence is asserted by the argv and output checks. The footprint edit adds one item, asserted by the init_harness list.",
+      "result": "ok"
+    },
+    "bespoke": {
+      "evidence": "Round-2 finding resolved: ## Standard approach follows GitHub's App-in-Actions page with `client-id` read by GET /app under the existing JWT, and adds the environments page for D3a. No new script or check: merge-app reuses readings_setup.gh_step and the `_variable` pattern, and the guard is one shell step.",
+      "result": "ok"
+    }
+  },
+  "scenario_coverage": []
+}

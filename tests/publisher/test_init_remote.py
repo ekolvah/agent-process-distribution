@@ -27,11 +27,9 @@ from tests.publisher.init_harness import (
     ATTRIBUTION,
     BASE_VIEWS,
     BRANCH,
-    CONSUMER_FILES,
     CURRENT,
     HOST,
     IDENTITY_VARS,
-    LABELS,
     MARKETPLACE,
     OWNER,
     PLUGIN,
@@ -65,6 +63,8 @@ from tests.publisher.init_harness import (
 )
 from tests.publisher.init_reads import (
     AFTER_MERGE,
+    CONSUMER_FILES,
+    LABELS,
     _done_states,
     _gh_kind,
     _git_state,

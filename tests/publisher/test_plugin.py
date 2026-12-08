@@ -57,6 +57,7 @@ TEMPLATES = {
     "agent-process.yml",
     "agent-review.yml",
     "approval_ruleset.json",
+    "auto-merge.yml",
     "config.yaml",
     "dependabot.yml",
     "per-task-dashboard.json",

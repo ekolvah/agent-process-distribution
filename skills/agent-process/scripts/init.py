@@ -11,7 +11,7 @@ and runs that tree's `init.py`, forwarding its output and exit code; `--confirm`
 in the user profile.
 
 A run first classifies every transition from observed state — `planned`, `unchanged`,
-`after-merge` (steps 24-27 before the installation PR is merged; not written) or `conflict` —
+`after-merge` (steps 25-29 before the installation PR is merged; not written) or `conflict` —
 and prints one line per transition. Any conflict exits 2 before the first write; `--dry-run`
 stops after the plan. Confirmed writes run in a fixed order and print `written` or `unchanged`:
 
@@ -24,35 +24,36 @@ stops after the plan. Confirmed writes run in a fixed order and print `written` 
 5. workflow  the managed `.github/workflows/agent-process.yml`
 6. review    the managed `.github/workflows/agent-review.yml`, the review gate
 7. task-readings  the managed `.github/workflows/task-readings.yml`, the per-task readings
-8. dependabot  the marker block of `.github/dependabot.yml`
-9. quality   `.github/agent-process-quality.json`, seeded only beside a created
+8. auto-merge-workflow  the managed `.github/workflows/auto-merge.yml`, PR auto-merge
+9. dependabot  the marker block of `.github/dependabot.yml`
+10. quality   `.github/agent-process-quality.json`, seeded only beside a created
              `.pre-commit-config.yaml`; an existing declaration is `unchanged`
-10. pre-commit  the marker block of `.pre-commit-config.yaml`: the `pre-push` hook that runs
+11. pre-commit  the marker block of `.pre-commit-config.yaml`: the `pre-push` hook that runs
                 the declared test; a created file also carries the baseline toolchain
-11. settings  the owned marketplace entry and `SessionStart` hook group of `.claude/settings.json`,
+12. settings  the owned marketplace entry and `SessionStart` hook group of `.claude/settings.json`,
               removing the plugin's `enabledPlugins` entry: the plugin is installed at user scope
-12. check     the managed `.claude/agent-process-check.py` that hook runs
-13. rules     the managed `.claude/rules/agent-process.md`: the package's `always-on.md`
-14. project-copy `gh project copy` of the template Project as `<repository> agent process`,
+13. check     the managed `.claude/agent-process-check.py` that hook runs
+14. rules     the managed `.claude/rules/agent-process.md`: the package's `always-on.md`
+15. project-copy `gh project copy` of the template Project as `<repository> agent process`,
                 unless the repository has a linked Project or its owner an unlinked copy
-15. project-link `gh project link` of that one unlinked copy to the repository
-16. review-secret  `CLAUDE_CODE_OAUTH_TOKEN` from `~/.claude/agent-process-review-token`
-17. onboarding-commit  `git add -A` and `git commit` on the installation branch
-18. onboarding-issue   `gh issue create` of `Install agent-process <version>`, unless one is open
-19. onboarding-push    `git push -u origin` of the installation branch
-20. onboarding-pr      `gh pr create`, its body `Closes #<issue>` and the `after-merge` lines,
+16. project-link `gh project link` of that one unlinked copy to the repository
+17. review-secret  `CLAUDE_CODE_OAUTH_TOKEN` from `~/.claude/agent-process-review-token`
+18. onboarding-commit  `git add -A` and `git commit` on the installation branch
+19. onboarding-issue   `gh issue create` of `Install agent-process <version>`, unless one is open
+20. onboarding-push    `git push -u origin` of the installation branch
+21. onboarding-pr      `gh pr create`, its body `Closes #<issue>` and the `after-merge` lines,
                        or `gh pr edit --body` while they differ; the line names the PR's URL
-21. pre-push  `pre-commit install --hook-type pre-push` in this clone, whatever else is planned;
+22. pre-push  `pre-commit install --hook-type pre-push` in this clone, whatever else is planned;
               a hook pre-commit did not install moves to `pre-push.legacy`. Its cache
               goes to a temporary `PRE_COMMIT_HOME`, not the user profile
-22. project-areas  with `--area`, while the linked Project's `Area` options are the template's:
+23. project-areas  with `--area`, while the linked Project's `Area` options are the template's:
                    each name's view and filter, then the options; other template views deleted
-23. task-readings-url, -token, -dashboard  from the `grafana` MCP server of `~/.claude.json`:
+24. task-readings-url, -token, -dashboard  from the `grafana` MCP server of `~/.claude.json`:
     the `GRAFANA_URL` variable, the token secret on standard input, the dashboard import
-24-27. protection, agent-variable, approval-ruleset, auto-merge: once the installation PR is
-        merged, the steps of `post_merge.py`; the last three only with the agent's App installed
+25-29. protection, agent-variable, approval-ruleset, auto-merge, merge-app: after the merge,
+        the steps of `post_merge.py`; the last four only with the agent's App installed
 
-Steps 14-15 are classified from `gh` reads of the repository's linked Projects and its
+Steps 15-16 are classified from `gh` reads of the repository's linked Projects and its
 owner's Projects, never from a previous run's output, so a retry reuses a copy that exists.
 The onboarding steps exist only when a file step is planned or the checkout is on the
 installation branch, and are classified from git and `gh` reads the same way; a merged
@@ -63,7 +64,7 @@ repository with none, a checkout with none of a repository with commits — is a
 The output ends with `manual` rows, read after the run's writes and printed only while their
 state is not observed done: the linked Project's built-in workflows and the `Area`
 options and views copied from the template, the review caller's `CLAUDE_CODE_OAUTH_TOKEN`
-secret step 16 cannot set, and the task-readings variable, secret and dashboard step 23 cannot
+secret step 17 cannot set, and the task-readings variable, secret and dashboard step 24 cannot
 set up, with the reason — that only a UI can change — the `plugin-channel` row, the
 once-per-machine step that points the marketplace at `stable` with auto-update and installs
 the plugin at user scope, and the `pre-push` row naming why `init` cannot install
@@ -72,9 +73,9 @@ cannot read keeps its row with `(cannot read: <reason>)` and never changes the e
 `.github/agent-process-quality.json` declares no `test` and the run seeds none, a `quality:`
 status line before the `manual` rows says so, as a state, not an action: the installer
 asks for no quality command. The default branch is written only by `onboarding-root`: the
-installation branch is otherwise the only push, and the Project copy and link, step 16's
-secret, step 22's `Area` options and views, the issue, the PR, step 23's variable and secret and
-steps 24-27 the only other GitHub writes. Every `gh` call runs as the person, the onboarding
+installation branch is otherwise the only push, and the Project copy and link, step 17's
+secret, step 23's `Area` options and views, the issue, the PR, step 24's variable and secret and
+steps 25-29 the only other GitHub writes. Every `gh` call runs as the person, the onboarding
 issue and PR as the App, without which `onboarding-pr` is a conflict (ADR 0050 D6).
 `AGENT_PROCESS_REPOSITORY` overrides the process repository; the plan then prints it as its
 first line.
@@ -151,7 +152,7 @@ CONFIG = "openspec/config.yaml"
 WORKFLOW = ".github/workflows/agent-process.yml"
 REVIEW_WORKFLOW = ".github/workflows/agent-review.yml"
 READINGS_WORKFLOW = ".github/workflows/task-readings.yml"
-DEPENDABOT = ".github/dependabot.yml"
+AUTO_MERGE, DEPENDABOT = ".github/workflows/auto-merge.yml", ".github/dependabot.yml"
 PRE_COMMIT = ".pre-commit-config.yaml"
 SETTINGS = ".claude/settings.json"
 CHECK = ".claude/agent-process-check.py"
@@ -655,6 +656,7 @@ def _consumer_steps(ctx: Context, repo: str) -> list[Step]:
         _file_step(ctx, "workflow", WORKFLOW, _workflow_text),
         _file_step(ctx, "review", REVIEW_WORKFLOW, _caller_text(REVIEW_WORKFLOW)),
         _file_step(ctx, "task-readings", READINGS_WORKFLOW, _caller_text(READINGS_WORKFLOW)),
+        _file_step(ctx, "auto-merge-workflow", AUTO_MERGE, _caller_text(AUTO_MERGE)),
         _file_step(ctx, "dependabot", DEPENDABOT, _dependabot_text),
         *([_file_step(ctx, "quality", quality.DECLARATION, _quality_text)] if seed else []),
         _file_step(ctx, "pre-commit", PRE_COMMIT, _pre_commit_text),
