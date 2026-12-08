@@ -20,7 +20,7 @@
 
 ## 4. Deliver
 
-- [ ] 4.1 Run `agent-process archive_change parallel-pytest`, then `gh pr create --title "fix: parallel-pytest" --body-file <report>`. The report names the tracking issue as a plain reference, gives the root cause with the before and after timings (proposal.md, Why; task 3.3), carries the scenario-to-test map, states design **Risks**, and names the principles it touches (§V, §VII, goal 1)
+- [x] 4.1 Run `agent-process archive_change parallel-pytest`, then `gh pr create --title "fix: parallel-pytest" --body-file <report>`. The report names the tracking issue as a plain reference, gives the root cause with the before and after timings (proposal.md, Why; task 3.3), carries the scenario-to-test map, states design **Risks**, and names the principles it touches (§V, §VII, goal 1)
 - [ ] 4.2 Run `gh pr merge <PR> --auto --squash`, then `agent-process wait_for_pr <PR>` and handle review threads per the delivery procedure
 
 ## Scenario → test map
