@@ -25,7 +25,7 @@
 
 ## 5. Deliver
 
-- [ ] 5.1 Run `agent-process archive_change auto-merge-every-pr`, then `gh pr create --title "feat: auto-merge-every-pr" --body-file <report>`. The report names the tracking issue as a plain reference, carries the scenario-to-test map, states design **Risks**, names the principles it interacts with (§III, §IV, goal 3) and names the person's one-time commands for this repository from design Migration Plan, with the App's client id filled in
+- [x] 5.1 Run `agent-process archive_change auto-merge-every-pr`, then `gh pr create --title "feat: auto-merge-every-pr" --body-file <report>`. The report names the tracking issue as a plain reference, carries the scenario-to-test map, states design **Risks**, names the principles it interacts with (§III, §IV, goal 3) and names the person's one-time commands for this repository from design Migration Plan, with the App's client id filled in
 - [ ] 5.2 Run `gh pr merge <PR> --auto --squash`, then `agent-process wait_for_pr <PR>` and handle review threads per the delivery procedure
 
 ## Scenario → test map
