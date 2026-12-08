@@ -14,9 +14,9 @@
 
 ## 3. Verify
 
-- [ ] 3.1 Run `/simplify` without an argument and commit its edits
-- [ ] 3.2 Run `openspec validate --strict --all`
-- [ ] 3.3 On Windows run the `test` that `.github/agent-process-quality.json` declares and record the wall time of its two pytest passes beside the 22 s + 673 s before (proposal.md, Why); verify it is green and a few minutes at most
+- [x] 3.1 Run `/simplify` without an argument and commit its edits
+- [x] 3.2 Run `openspec validate --strict --all`
+- [x] 3.3 On Windows run the `test` that `.github/agent-process-quality.json` declares and record the wall time of its two pytest passes beside the 22 s + 673 s before (proposal.md, Why); verify it is green and a few minutes at most
 
 ## 4. Deliver
 
