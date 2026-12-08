@@ -348,8 +348,9 @@ def test_session_start_reports_the_marker(
             assert named in text, text
 
 
-def test_session_start_skips_identity_outside_the_block(tmp_path: Path) -> None:
-    """Scenario: Project without the block — no identity export, no session directory."""
+def _assert_no_identity(tmp_path: Path) -> None:
+    """The session-start hook, without the workflow, exits 0 with no identity marker, no identity
+    export and no session directory."""
     result, _ = _session_start(tmp_path, "# none\n", CLAUDE_PLUGIN_DATA=None)
     assert result.returncode == 0, result.stderr
     assert IDENTITY_MARKER not in result.stdout, result.stdout
@@ -357,6 +358,11 @@ def test_session_start_skips_identity_outside_the_block(tmp_path: Path) -> None:
     lines = env_file.read_text(encoding="utf-8").splitlines() if env_file.exists() else []
     assert not [line for line in lines if "GH_" in line], lines
     assert not (tmp_path / "data" / "agent-gh").exists()
+
+
+def test_session_start_skips_identity_outside_the_block(tmp_path: Path) -> None:
+    """Scenario: Project without the block — no identity export, no session directory."""
+    _assert_no_identity(tmp_path)
 
 
 def test_session_start_skips_identity_in_an_unadopted_project(tmp_path: Path) -> None:
@@ -364,13 +370,7 @@ def test_session_start_skips_identity_in_an_unadopted_project(tmp_path: Path) ->
     config = tmp_path / "project" / "openspec" / "config.yaml"
     config.parent.mkdir(parents=True)
     config.write_text(_config_block(CURRENT), encoding="utf-8")
-    result, _ = _session_start(tmp_path, "# none\n", CLAUDE_PLUGIN_DATA=None)
-    assert result.returncode == 0, result.stderr
-    assert IDENTITY_MARKER not in result.stdout, result.stdout
-    env_file = tmp_path / "session-env.sh"
-    lines = env_file.read_text(encoding="utf-8").splitlines() if env_file.exists() else []
-    assert not [line for line in lines if "GH_" in line], lines
-    assert not (tmp_path / "data" / "agent-gh").exists()
+    _assert_no_identity(tmp_path)
 
 
 def test_init_imports_without_site_packages() -> None:
