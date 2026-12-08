@@ -48,6 +48,7 @@ MOVED_SCRIPTS = {
     "set_status.py",
     "start_change.py",
     "steps.py",
+    "tls.py",
     "wait_for_pr.py",
 }
 

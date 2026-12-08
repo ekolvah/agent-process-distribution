@@ -1260,3 +1260,16 @@ line SHALL carry the token.
 #### Scenario: Onboarding without the App
 - **WHEN** a dry-run or a confirmed run reaches `onboarding-pr` while a condition of `manual agent-identity` fails
 - **THEN** it prints `conflict onboarding-pr` naming that condition and Install's Prepare, exits non-zero, mints no token and makes no write
+
+### Requirement: Skill scripts verify TLS to a trusted intermediate
+Every HTTPS request a skill script sends through `urllib` SHALL pass a context from
+`ssl.create_default_context()` with `ssl.VERIFY_X509_PARTIAL_CHAIN` added to its
+`verify_flags`. The context SHALL keep certificate and hostname verification.
+
+#### Scenario: GitHub API request
+- **WHEN** `app_token` sends a request to the GitHub API
+- **THEN** the context passed to `urlopen` requires a certificate, checks the hostname, and has `VERIFY_X509_PARTIAL_CHAIN` set
+
+#### Scenario: Grafana API request
+- **WHEN** `readings_setup`'s client sends a request to the Grafana API
+- **THEN** the context passed to `urlopen` requires a certificate, checks the hostname, and has `VERIFY_X509_PARTIAL_CHAIN` set
