@@ -4,8 +4,8 @@
 
 ## 1. RED
 
-- [ ] 1.1 In `tests/agent_process/test_ci_check.py`, class `TestProductScopeExcludesProcessPaths`, add `test_every_pytest_pass_runs_in_parallel`: with `_run` captured, `ci_check.check_pytest()` yields two commands and each carries `-n auto` (their other arguments stay covered by `test_bare_pytest_pass_ignores_the_process_paths`)
-- [ ] 1.2 Run `agent-process check_red` on that test, verify it fails because no command carries `-n`, and commit RED with the group 1 ticks
+- [x] 1.1 In `tests/agent_process/test_ci_check.py`, class `TestProductScopeExcludesProcessPaths`, add `test_every_pytest_pass_runs_in_parallel`: with `_run` captured, `ci_check.check_pytest()` yields two commands and each carries `-n auto` (their other arguments stay covered by `test_bare_pytest_pass_ignores_the_process_paths`)
+- [x] 1.2 Run `agent-process check_red` on that test, verify it fails because no command carries `-n`, and commit RED with the group 1 ticks
 
 ## 2. Implementation
 

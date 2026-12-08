@@ -156,6 +156,16 @@ class TestProductScopeExcludesProcessPaths:
         assert "--ignore=.agent-process" in bare
         assert "--ignore=tests/agent_process" in bare
 
+    def test_every_pytest_pass_runs_in_parallel(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        calls = self._capture(monkeypatch)
+
+        ci_check.check_pytest()
+
+        assert len(calls) == 2
+        for command in calls:
+            index = command.index("-n")
+            assert command[index + 1] == "auto"
+
 
 class TestFindModules:
     @staticmethod
