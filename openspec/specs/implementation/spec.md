@@ -377,3 +377,11 @@ argument, its edits committed, before `openspec validate` and the quality `test`
 #### Scenario: Implementation done
 - **WHEN** the implementation groups of a change are committed
 - **THEN** Verify runs `/simplify` without an argument first, then `openspec validate` and the quality `test`
+
+### Requirement: ci_check runs the tests in parallel
+Each pytest pass that `ci_check` runs SHALL distribute its tests across worker processes, one
+per available CPU.
+
+#### Scenario: Pytest passes
+- **WHEN** `ci_check` runs its pytest check
+- **THEN** every pytest command it runs carries `-n auto`

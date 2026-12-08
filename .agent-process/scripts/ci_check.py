@@ -251,9 +251,12 @@ def check_pytest() -> None:
     # directory), so its rootdir-relative `testpaths` can't reach
     # tests/agent_process/ at the checkout root; passing the path explicitly
     # resolves it against the cwd instead.
-    _run([sys.executable, "-m", "pytest", "-c", _PROCESS_CONFIG, "tests/agent_process"])
+    # `-n auto` (pytest-xdist): the suite waits on real child processes, not CPU.
+    _run(
+        [sys.executable, "-m", "pytest", "-n", "auto", "-c", _PROCESS_CONFIG, "tests/agent_process"]
+    )
     if _has_product_scope():
-        _run([sys.executable, "-m", "pytest", *_product_scope_excludes("--ignore")])
+        _run([sys.executable, "-m", "pytest", "-n", "auto", *_product_scope_excludes("--ignore")])
 
 
 def check_pip_audit() -> None:

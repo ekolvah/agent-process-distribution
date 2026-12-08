@@ -1,0 +1,41 @@
+{
+  "verdict": "approve",
+  "round": 2,
+  "reviewer": "architect-reviewer",
+  "reasoning": "Round-1 findings are answered: the pin follows the lockfile as actually kept, and the requirement now states only what its test asserts; the xdist design is standard, observed and minimal.",
+  "classes": {
+    "simpler": {
+      "evidence": "design.md Decision 1 weighs `addopts` (rejected: every single-test run would start 16 workers), a bespoke in-ci_check split (§VII) and an antivirus exclusion (per-machine, unobserved cause); the Non-Goal rejects making tests faster as trading away what they prove. Two `-n auto` arguments plus one pin is the smallest diff that meets the proposal's measured goal.",
+      "result": "ok"
+    },
+    "map": {
+      "evidence": "One delta scenario, implementation / Pytest passes, maps to `test_ci_check.py::TestProductScopeExcludesProcessPaths::test_every_pytest_pass_runs_in_parallel`, which captures `_run` and asserts `-n auto` on both commands of `check_pytest` (ci_check.py:248-256).",
+      "result": "ok"
+    },
+    "red": {
+      "evidence": "Task 1.1 adds the test; 1.2 runs `check_red` and expects failure because no command carries `-n` (true at ci_check.py:254,256). The test monkeypatches `_run`, so RED does not need xdist installed.",
+      "result": "ok"
+    },
+    "platform": {
+      "result": "ok",
+      "evidence": "xdist `-n auto` / `--dist load`: reference page in design Standard approach, both passes observed green with timings in proposal Why. Stale env failing with `unrecognized arguments` is stock pytest behaviour. Decision 2 now rests on the observed lockfile convention (top-level pins only), not on pip-compile output; task 2.1 verifies with `ci_check --only requirements` (check_requirements, ci_check.py:300) and `--only pip-audit-dev`. Non-blocking: other `.in` entries are unpinned names, so `pytest-xdist` without `==3.8.0` in the `.in` would match its style; check_requirements accepts either."
+    },
+    "replaced": {
+      "evidence": "No project-declared input is replaced and no guard dropped: test selection and both config files stay; only scheduling changes. The stale-environment failure mode is listed in Risks with Migration Plan.",
+      "result": "ok"
+    },
+    "catcher": {
+      "evidence": "Stale env without xdist: pytest exits non-zero at the pre-push `ci_check` of that checkout; CI runs the declared `setup` on every job (quality.yml Setup step) before `eval \"$TEST\"`. Flaky timing tests under contention (test_session_start.py lock tests): the failed pre-push or the CI `pytest` job (`--only pytest`) on that head. Both are traceable delivery steps.",
+      "result": "ok"
+    },
+    "length": {
+      "result": "ok",
+      "evidence": "Requirement sentence: 17 words; its test asserts `-n auto` on every command, which is xdist's 'one per available CPU'. Scenario: 14 words, all asserted by test_every_pytest_pass_runs_in_parallel; the other arguments stay covered by test_bare_pytest_pass_ignores_the_process_paths."
+    },
+    "bespoke": {
+      "evidence": "Standard approach names pytest-xdist with its documentation URL, and the design follows it with the default `--dist load`. The plan adds no script or check; the one test extends an existing class.",
+      "result": "ok"
+    }
+  },
+  "scenario_coverage": []
+}
