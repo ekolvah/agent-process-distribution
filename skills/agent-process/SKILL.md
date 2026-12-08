@@ -224,7 +224,9 @@ Then run from the consumer's root:
    and stop.
 5. Run `agent-process init --confirm` with the same arguments: it writes the `after-merge`
    steps — the ruleset requiring the checks observed on the merged PR, `AGENT_BOT` set to the
-   App's slug, the approval ruleset and auto-merge — and prints each `written`; a `conflict`
+   App's slug, the approval ruleset, auto-merge, and `merge-app`: the App's client id and its
+   key in the environment `auto-merge`, from which `auto-merge.yml` turns on auto-merge for
+   every PR — and prints each `written`; a `conflict`
    line is shown to the person. Then run `gh auth setup-git` once per machine. When that run
    printed a `manual agent-identity` or `manual agent-board` row, show the person the row's
    fix, and once `agent-process init --dry-run` prints neither, ask them to restart Claude

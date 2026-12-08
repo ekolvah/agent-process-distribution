@@ -132,7 +132,11 @@ def test_agent_identity_holds(
     printed = capfd.readouterr()
     manual = _manual_rows(printed.out)
     assert not [ln for ln in manual if ln.startswith("manual agent-identity: ")], manual
-    assert http.calls and {call[:2] for call in http.calls} == {("GET", INSTALLATION)}
+    # JWT reads only: the installation and, for `merge-app`, the App's client id.
+    assert http.calls and {call[:2] for call in http.calls} == {
+        ("GET", INSTALLATION),
+        ("GET", "/app"),
+    }
     assert "person-token" not in {call[2] for call in http.calls}
     _secret_free(printed.out + printed.err)
 
