@@ -17,7 +17,8 @@ writes nothing, so the launcher falls back to `python` and the next session retr
 In a project whose `openspec/config.yaml` holds the agent-process block (`CLAUDE_PROJECT_DIR`,
 else the current directory), the hook also runs `init.release_drift`, the check of
 `start_change`, and prints `agent-process release drift` with its message, or with `cannot
-check` and the reason. There it also logs the GitHub App's installation token into the session
+check` and the reason. In a project that carries `WORKFLOW`, the adoption marker of every
+other plugin hook, it also logs the GitHub App's installation token into the session
 directory `${CLAUDE_PLUGIN_DATA}/agent-gh/<session_id>` (`app_token.login`), and through
 `CLAUDE_ENV_FILE` unsets `GH_TOKEN GITHUB_TOKEN` and exports `GH_CONFIG_DIR` naming it; the
 `PreToolUse` hook on `Bash` refreshes the token there (ADR 0050). Otherwise it prints `agent-process
@@ -63,6 +64,7 @@ MARKER = "agent-process plugin environment not installed"
 DRIFT_MARKER = "agent-process release drift"
 IDENTITY_MARKER = "agent-process agent identity not set"
 BEGIN = "# agent-process:begin"  # the first line of the installer's config block
+WORKFLOW = ".github/workflows/agent-process.yml"  # `init.WORKFLOW`, not imported before the gate
 LOCK_WAIT = 240  # seconds; below the hook's timeout of 300, so the marker reaches the session
 PRUNE_AFTER = 7 * 24 * 3600  # seconds past a session directory's `refresh-after`
 
@@ -205,7 +207,7 @@ def _commands_in(project: Path) -> app_token.Commands:
 def _prune(sessions: Path, now: float) -> None:
     """Remove the session directories whose `refresh-after` passed more than `PRUNE_AFTER` ago;
     a directory without a readable one is left."""
-    import app_token  # after the block gate, as `init`
+    import app_token  # after the workflow gate
 
     for directory in sessions.iterdir() if sessions.is_dir() else ():
         refresh = app_token.refresh_after(directory)
@@ -223,7 +225,7 @@ def export_identity(
 ) -> str | None:
     """Log the App's token into the session `directory` and point `env_file` at it; the
     identity marker, or None. The token is in no output."""
-    import app_token  # after the block gate, as `init`
+    import app_token  # after the workflow gate
     import manual
     from set_status import IDENTITY_VARS
 
@@ -251,15 +253,11 @@ def export_identity(
 
 
 def agent_identity(project: Path) -> str | None:
-    """The identity marker of a project with the block, or None; `release_drift` reports a
-    config it cannot read."""
-    try:
-        if not _has_block(project):
-            return None
-    except (OSError, UnicodeError):
+    """The identity marker of a project that carries `WORKFLOW`, or None."""
+    if not os.path.isfile(project / WORKFLOW):
         return None
     try:
-        import app_token  # after the block gate, as `init`
+        import app_token  # after the workflow gate
 
         return export_identity(
             _commands_in(project), os.environ.get("CLAUDE_ENV_FILE"), app_token.session_dir(None)

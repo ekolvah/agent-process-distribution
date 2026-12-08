@@ -28,6 +28,7 @@ from tests.publisher.app_fakes import (
     home_with_key,
 )
 from tests.publisher.init_harness import CURRENT, load_init
+from tests.publisher.lint_harness import ADOPTION_MARKER
 from tests.publisher.plugin_harness import plugin_hooks, run_plugin_hook
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -334,18 +335,22 @@ def test_session_start_prunes_only_week_old_session_dirs(
 def test_session_start_reports_the_marker(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Scenario: Identity missing — in the hook's output, to the person and to the agent."""
-    config = tmp_path / "project" / "openspec" / "config.yaml"
-    config.parent.mkdir(parents=True)
-    config.write_text(_config_block(CURRENT), encoding="utf-8")
+    """Scenario: Identity missing — in the hook's output, to the person and to the agent, in a
+    project that carries the workflow and a config without the block (this repository's shape)."""
+    project = tmp_path / "project"
+    (project / ADOPTION_MARKER).parent.mkdir(parents=True)
+    (project / ADOPTION_MARKER).write_text("", encoding="utf-8")
+    (project / "openspec").mkdir()
+    (project / "openspec" / "config.yaml").write_text("schema: x\n", encoding="utf-8")
     stdout = _start_in_project(tmp_path, monkeypatch, capsys)
     for text in _texts(stdout):
         for named in (IDENTITY_MARKER, "CLAUDE_PLUGIN_DATA", IDENTITY_FIX):
             assert named in text, text
 
 
-def test_session_start_skips_identity_outside_the_block(tmp_path: Path) -> None:
-    """Scenario: Project without the block — no identity export, no session directory."""
+def _assert_no_identity(tmp_path: Path) -> None:
+    """The session-start hook, without the workflow, exits 0 with no identity marker, no identity
+    export and no session directory."""
     result, _ = _session_start(tmp_path, "# none\n", CLAUDE_PLUGIN_DATA=None)
     assert result.returncode == 0, result.stderr
     assert IDENTITY_MARKER not in result.stdout, result.stdout
@@ -353,6 +358,19 @@ def test_session_start_skips_identity_outside_the_block(tmp_path: Path) -> None:
     lines = env_file.read_text(encoding="utf-8").splitlines() if env_file.exists() else []
     assert not [line for line in lines if "GH_" in line], lines
     assert not (tmp_path / "data" / "agent-gh").exists()
+
+
+def test_session_start_skips_identity_outside_the_block(tmp_path: Path) -> None:
+    """Scenario: Project without the block — no identity export, no session directory."""
+    _assert_no_identity(tmp_path)
+
+
+def test_session_start_skips_identity_in_an_unadopted_project(tmp_path: Path) -> None:
+    """Scenario: Unadopted project — the config holds the block, the workflow is absent."""
+    config = tmp_path / "project" / "openspec" / "config.yaml"
+    config.parent.mkdir(parents=True)
+    config.write_text(_config_block(CURRENT), encoding="utf-8")
+    _assert_no_identity(tmp_path)
 
 
 def test_init_imports_without_site_packages() -> None:

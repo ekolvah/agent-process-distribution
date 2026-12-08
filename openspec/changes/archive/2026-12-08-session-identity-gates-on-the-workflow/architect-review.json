@@ -1,0 +1,41 @@
+{
+  "verdict": "approve",
+  "round": 2,
+  "reviewer": "architect-reviewer",
+  "reasoning": "Round 1 finding answered: Impact and task 2.2 now cover SKILL.md Install and ADR 0050 Confirmation; the gate swap is minimal, RED-first and fully mapped.",
+  "classes": {
+    "simpler": {
+      "evidence": "design.md D1 weighs adding the block to this repository's config and moving pre-bash/end onto the block; the simplest remaining alternative, dropping the gate entirely, is rejected by the Unadopted project scenario (every unadopted repository would show the identity marker). A one-line gate swap in plugin_env.agent_identity is the minimum.",
+      "result": "ok"
+    },
+    "map": {
+      "evidence": "tasks.md Scenario -> test map: Token taken -> test_takes_the_agent_token (export_identity below the gate; the gate's pass with the workflow is proved by test_reports_the_marker); Identity missing -> test_reports_the_marker (rewritten to workflow + config without block) and test_reports_a_missing_identity; Project without the block -> test_skips_identity_outside_the_block (tests/publisher/test_session_start.py:347, project has neither workflow nor block, CLAUDE_PLUGIN_DATA unset so a passed gate would print the marker); Unadopted project -> new test_skips_identity_in_an_unadopted_project. Every delta scenario has a named test.",
+      "result": "ok"
+    },
+    "red": {
+      "evidence": "Task 1.1/1.2: against current plugin_env.agent_identity (_has_block gate, plugin_env.py:253-268), the rewritten test_reports_the_marker gets no marker (no block) and the new unadopted test gets the marker (block present, no CLAUDE_PLUGIN_DATA -> NoAgentToken), so both fail for the stated reason under check_red.",
+      "result": "ok"
+    },
+    "platform": {
+      "evidence": "No new platform behaviour: the design rests on hooks/hooks.json lines 19 and 41 gating app_token end/pre-bash on `[ -f .github/workflows/agent-process.yml ]` (read in the repository) and on the hand-run reproduction recorded under proposal Why (plugin_env.py session-start rc 0, only AGENT_PROCESS_PYTHON written; app_token login rc 0).",
+      "result": "ok"
+    },
+    "replaced": {
+      "evidence": "D1 drops the block guard for the identity export in favour of the workflow file, both project-declared; 'Lost proof: none' holds since init writes the workflow in every consumer (tests/publisher/test_init_config.py:74), and Risks names the new failure mode. Round 1 finding answered: proposal Impact lists SKILL.md (Install's identity sentence) and ADR 0050 D3 + Confirmation; task 2.2 rewords SKILL.md 'In a repository with the block it mints' to the workflow gate and adds ::test_session_start_skips_identity_in_an_unadopted_project to ADR 0050 Confirmation, each with a grep verification. D1 and task 2.1 now use os.path.isfile (as edit_lint.py:67), which never raises, so dropping the try/except is sound.",
+      "result": "ok"
+    },
+    "catcher": {
+      "evidence": "D2: with the workflow present, agent_identity reaches import app_token (ImportError -> marker, plugin_env.py:267) and export_identity, which turns NoAgentToken, Unreadable and OSError into the identity marker (plugin_env.py:247-254); main prints it as systemMessage and additionalContext (plugin_env.py:279-290). Traced for the reported case (READ-only GH_TOKEN, no session identity): the marker now reaches the session.",
+      "result": "ok"
+    },
+    "length": {
+      "evidence": "Spec delta edits: requirement prefix 'In a project directory that carries `.github/workflows/agent-process.yml`,' (8 words) asserted by test_reports_the_marker (workflow -> marker); closing 'In a project directory without that workflow it SHALL do neither, whatever `openspec/config.yaml` holds.' (15 words) asserted by the unadopted test (block, no workflow -> no marker, no GH_ export) and the without-block test; scenario WHEN edits (+5-8 words each) asserted by the same tests. ADR D3 sentence edit is doc-only with a grep check. Nothing added beyond what is tested.",
+      "result": "ok"
+    },
+    "bespoke": {
+      "evidence": "Standard approach: 'none found' with the reason that the spec already fixes the workflow as the adoption marker of every plugin hook (openspec/specs/distribution/spec.md:766 'Plugin hooks act only in adopted repositories'); convincing, as the problem is internal consistency and the design follows that existing standard. D2: no new script or check is added.",
+      "result": "ok"
+    }
+  },
+  "scenario_coverage": []
+}

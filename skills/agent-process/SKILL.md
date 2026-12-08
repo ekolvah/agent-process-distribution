@@ -246,7 +246,7 @@ start it installs its own Python dependencies, once per machine and pin set; a f
 `agent-process plugin environment not installed` with the cause, and, in a repository whose
 `openspec/config.yaml` records another release than the plugin's, `agent-process release drift`
 with both releases and the fix, `/agent-process:init` for a repository behind. In a repository
-with the block it mints a token of the App of `git config agent-process.app-id` for the
+carrying that workflow it mints a token of the App of `git config agent-process.app-id` for the
 repository, logs it in to a `gh` configuration directory of the session, and exports that
 directory as `GH_CONFIG_DIR` with `GH_TOKEN` and `GITHUB_TOKEN` unset; a hook before each
 `Bash` call re-mints it 35 minutes before it expires, saying so when it cannot, and a hook at
