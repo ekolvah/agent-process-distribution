@@ -5,6 +5,7 @@ pip-audit
 pre-commit
 pylint
 pytest
+pytest-xdist
 tach
 types-jsonschema
 types-PyYAML

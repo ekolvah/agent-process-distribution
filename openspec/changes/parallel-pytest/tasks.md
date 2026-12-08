@@ -9,8 +9,8 @@
 
 ## 2. Implementation
 
-- [ ] 2.1 Add `pytest-xdist` to `.agent-process/requirements-dev.in` and `pytest-xdist==3.8.0` beside the other top-level pins in `.agent-process/requirements-dev.txt` (design Decision 2); verify `python .agent-process/scripts/ci_check.py --only requirements` and `--only pip-audit-dev` pass, then install it with the declared `setup`
-- [ ] 2.2 In `ci_check.check_pytest` add `-n auto` to both pytest commands (design Decision 1); verify `python -m pytest -c .agent-process/pyproject.toml tests/agent_process/test_ci_check.py -q` is green. Commit 2.1–2.2 with their ticks
+- [x] 2.1 Add `pytest-xdist` to `.agent-process/requirements-dev.in` and `pytest-xdist==3.8.0` beside the other top-level pins in `.agent-process/requirements-dev.txt` (design Decision 2); verify `python .agent-process/scripts/ci_check.py --only requirements` and `--only pip-audit-dev` pass, then install it with the declared `setup`
+- [x] 2.2 In `ci_check.check_pytest` add `-n auto` to both pytest commands (design Decision 1); verify `python -m pytest -c .agent-process/pyproject.toml tests/agent_process/test_ci_check.py -q` is green. Commit 2.1–2.2 with their ticks
 
 ## 3. Verify
 
