@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from tests.publisher.app_fakes import SLUG
+from tests.publisher.app_fakes import CLIENT_ID, KEY_TEXT, SLUG
 from tests.publisher.init_harness import OWNER, REPO_NAME, ROOT, Runner, Sandbox, git
 
 
@@ -23,7 +23,8 @@ def _git_state(sb: Sandbox) -> tuple[str, str, str]:
 
 # The post-merge steps of a run before the merge, the App installed (the sandbox's default).
 AFTER_MERGE = dict.fromkeys(
-    ("protection", "agent-variable", "approval-ruleset", "auto-merge"), "after-merge"
+    ("protection", "agent-variable", "approval-ruleset", "auto-merge", "merge-app"),
+    "after-merge",
 )
 
 AREA_WRITES = (
@@ -36,6 +37,7 @@ AREA_WRITES = (
 
 POST_MERGE_WRITES = {
     "rulesets": "ruleset",
+    "environments": "environment",
 }
 
 
@@ -49,7 +51,8 @@ def _post_merge_write(args: list[str]) -> str | None:
 
 def _gh_kind(args: list[str]) -> str:
     """`read`, `copy`, `link`, `issue`, `pr`, `areas`, `login` (the App's token minted for the
-    onboarding writes), or a post-merge write: `ruleset`, `variable`, `auto-merge`, `pr-edit`;
+    onboarding writes), or a post-merge write: `ruleset`, `variable`, `auto-merge`,
+    `environment`, `secret`, `pr-edit`;
     any other
     `gh` command fails the test."""
     reads = (
@@ -80,6 +83,7 @@ def _gh_kind(args: list[str]) -> str:
         ("auth", "login"): "login",
         ("repo", "edit"): "auto-merge",
         ("variable", "set"): "variable",
+        ("secret", "set"): "secret",
     }
     if tuple(args[:2]) in kinds:
         return kinds[args[0], args[1]]
@@ -94,6 +98,8 @@ def _pushes(runner: Runner) -> list[list[str]]:
 
 PROCESS_CHECKS = ("agent-process / quality", "agent-review / agent-review")
 TEMPLATES = ROOT / "skills" / "agent-process" / "templates"
+# The deployment branch policy of an environment that admits only its named branches.
+CUSTOM_BRANCHES = {"protected_branches": False, "custom_branch_policies": True}
 APPROVAL = json.loads((TEMPLATES / "approval_ruleset.json").read_text(encoding="utf-8"))
 
 
@@ -103,6 +109,12 @@ def _done_states(sb: Sandbox) -> None:
     sb.github.variables["AGENT_BOT"] = SLUG
     sb.github.rulesets[1000] = {**APPROVAL, "id": 1000, "source_type": "Repository"}
     sb.github.allow_auto_merge = True
+    sb.github.variables["AGENT_APP_CLIENT_ID"] = CLIENT_ID
+    sb.github.environments["auto-merge"] = {
+        "policy": dict(CUSTOM_BRANCHES),
+        "branches": [sb.github.default_branch],
+        "secrets": {"AGENT_APP_KEY": KEY_TEXT},
+    }
 
 
 def _manual_rows(out: str) -> list[str]:

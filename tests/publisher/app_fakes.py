@@ -17,6 +17,7 @@ SLUG = "agent-process-app"
 INSTALLATION = 77
 NOW = 1_800_000_000.0
 KEY_TEXT = "-----BEGIN SENTINEL APP KEY-----"
+CLIENT_ID = "Iv23sentinelclientid"
 SIGNATURE = b"sentinel-signature-bytes"
 TOKEN = "ghs_sentinel_installation_token"
 PERSON_TOKEN = "gho_sentinel_person_token"
@@ -44,7 +45,8 @@ class FakeOpenssl:
 
 
 class FakeHttp:
-    """The GitHub REST API: the installation on `repo` and its token mint. `faults` maps a path
+    """The GitHub REST API: the App (`GET /app`), its installation on `repo` and its token
+    mint. `faults` maps a path
     to the exception its call raises; `delay` slows the mint; `expires` is its expiry."""
 
     def __init__(
@@ -73,6 +75,8 @@ class FakeHttp:
             raise self.faults[path]
         if (method, path) == ("GET", f"/repos/{self.repo}/installation"):
             return {"id": INSTALLATION, "app_slug": SLUG, "permissions": self.permissions}
+        if (method, path) == ("GET", "/app"):
+            return {"id": int(APP_ID), "slug": SLUG, "client_id": CLIENT_ID}
         assert (method, path) == ("POST", f"/app/installations/{INSTALLATION}/access_tokens")
         time.sleep(self.delay)
         return {"token": TOKEN, "expires_at": iso(self.expires), "permissions": self.permissions}
