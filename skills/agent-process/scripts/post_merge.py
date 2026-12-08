@@ -14,7 +14,7 @@ import tempfile
 from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, NamedTuple
 
 import activate_protection
 import app_token
@@ -62,7 +62,7 @@ class _Run:
     pr: int | None
     repository: dict[str, Any] | manual.Unreadable
     slug: str = ""
-    app_id: str = ""
+    client_id: str = ""
 
 
 def steps(t: manual.Target, branch: str) -> list[Step]:
@@ -76,7 +76,7 @@ def steps(t: manual.Target, branch: str) -> list[Step]:
     classifiers: list[tuple[str, Callable[[_Run], Step]]] = [("protection", _protection)]
     try:
         installed = manual.installation(t)
-        run.slug, run.app_id = installed.slug, installed.app_id
+        run.slug, run.client_id = installed.slug, installed.client_id
     except (manual.NoAgentToken, manual.Unreadable):
         pass  # the `agent-identity` row prints the reason
     else:
@@ -252,21 +252,16 @@ def _auto_merge(run: _Run) -> Step:
     return Step("auto-merge", "planned", f"allow auto-merge on {repo}", apply)
 
 
-def _client_id(run: _Run) -> str:
-    """The App's client id, read with its JWT."""
-    bearer = app_token.jwt(run.t.app, run.app_id, app_token._key(run.t.home))
-    try:
-        data = run.t.app.http.call("GET", "/app", bearer)
-    except app_token.HttpError as exc:
-        raise manual.Unreadable(f"GET /app: {exc}") from None
-    if not isinstance(data, dict) or not isinstance(data.get("client_id"), str):
-        raise manual.Unreadable(f"GET /app printed an unexpected shape: {data}")
-    return data["client_id"]
+class _MergeState(NamedTuple):
+    variable: str | None  # AGENT_APP_CLIENT_ID
+    policy: Any  # the environment's deployment branch policy; None without the environment
+    branches: list[str]  # the branches it deploys from
+    secrets: set[str]  # its secret names
 
 
 def _listed(run: _Run, endpoint: str, field: str) -> list[dict[str, Any]]:
     """A REST list of one page, or `Unreadable` when it holds more than that page."""
-    data = json.loads(run.gh(["gh", "api", endpoint]))
+    data = manual._gh_read(run.t, "api", endpoint)
     items = data.get(field) if isinstance(data, dict) else None
     if (
         not isinstance(items, list)
@@ -277,73 +272,63 @@ def _listed(run: _Run, endpoint: str, field: str) -> list[dict[str, Any]]:
     return items
 
 
-def _merge_state(run: _Run) -> tuple[str | None, Any, list[str], set[str]]:
-    """The client id variable, the environment's branch policy (None without the
-    environment), the branches it deploys from and its secret names."""
-    repo, env = run.t.repo, f"repos/{run.t.repo}/environments/{MERGE_ENV}"
+def _merge_state(run: _Run, env: str) -> _MergeState:
     variable = manual._names(run.t, "variable").get(CLIENT_ID)
-    listed = _listed(run, f"repos/{repo}/environments", "environments")
-    found = [e for e in listed if e["name"] == MERGE_ENV]
+    listed = _listed(run, f"repos/{run.t.repo}/environments", "environments")
+    found = [item for item in listed if item["name"] == MERGE_ENV]
     if not found:
-        return variable, None, [], set()
+        return _MergeState(variable, None, [], set())
     policy = found[0].get("deployment_branch_policy")
     branches = []
     if policy == CUSTOM:
         listed = _listed(run, f"{env}/deployment-branch-policies", "branch_policies")
         branches = [item["name"] for item in listed]
-    names = manual._gh_read(
-        run.t, "secret", "list", "--env", MERGE_ENV, "--repo", repo, "--json", "name"
-    )
-    try:
-        secrets = {str(item["name"]) for item in names}
-    except (KeyError, TypeError):
-        raise manual.Unreadable(f"`gh secret list --env` printed an unexpected shape: {names}")
-    return variable, policy, branches, secrets
+    secrets = set(manual._names(run.t, "secret", "--env", MERGE_ENV))
+    return _MergeState(variable, policy, branches, secrets)
 
 
 def _merge_app(run: _Run) -> Step:
     repo, branch = run.t.repo, manual._ok(run.repository)["default_branch"]
-    client_id, env = _client_id(run), f"repos/{run.t.repo}/environments/{MERGE_ENV}"
-    variable, policy, branches, secrets = _merge_state(run)
-    others = [name for name in branches if name != branch]
+    env = f"repos/{repo}/environments/{MERGE_ENV}"
+    state = _merge_state(run, env)
+    others = [name for name in state.branches if name != branch]
     if others:
-        detail = f"environment {MERGE_ENV} also deploys from {', '.join(others)}: its key would reach their workflows"
-        return Step("merge-app", "conflict", detail)
-
-    def done(state: tuple[str | None, Any, list[str], set[str]]) -> bool:
-        variable, policy, branches, secrets = state
-        return (
-            variable == client_id
-            and policy == CUSTOM
-            and branches == [branch]
-            and APP_KEY in secrets
-        )
-
+        detail = f"environment {MERGE_ENV} also deploys from {', '.join(others)}"
+        return Step("merge-app", "conflict", f"{detail}: its key would reach their workflows")
     summary = (
         f"{CLIENT_ID}, environment {MERGE_ENV} deploying from {branch} only, and its {APP_KEY}"
     )
-    if done((variable, policy, branches, secrets)):
+
+    def done(found: _MergeState) -> bool:
+        return (
+            found.variable == run.client_id
+            and found.policy == CUSTOM
+            and found.branches == [branch]
+            and APP_KEY in found.secrets
+        )
+
+    if done(state):
         return Step("merge-app", "unchanged", f"{summary} on {repo}")
 
     def apply() -> bool:
-        if variable != client_id:
-            run.gh(["gh", "variable", "set", CLIENT_ID, "--body", client_id, "--repo", repo])
-        if policy != CUSTOM:
-            flags = [
-                f"deployment_branch_policy[{key}]={str(value).lower()}"
-                for key, value in CUSTOM.items()
-            ]
-            run.gh(["gh", "api", "-X", "PUT", env, *[a for f in flags for a in ("-F", f)]])
-        if branch not in branches:
+        if state.variable != run.client_id:
+            run.gh(["gh", "variable", "set", CLIENT_ID, "--body", run.client_id, "--repo", repo])
+        if state.policy != CUSTOM:
+            run.gh(
+                ["gh", "api", "-X", "PUT", env]
+                + ["-F", "deployment_branch_policy[protected_branches]=false"]
+                + ["-F", "deployment_branch_policy[custom_branch_policies]=true"]
+            )
+        if branch not in state.branches:
             policies = f"{env}/deployment-branch-policies"
             run.gh(
                 ["gh", "api", "-X", "POST", policies, "-f", f"name={branch}", "-f", "type=branch"]
             )
-        if APP_KEY not in secrets:
+        if APP_KEY not in state.secrets:
             key = app_token._key(run.t.home).read_text(encoding="utf-8")
             # The key on standard input, never in argv; a failed write raises InstallError.
             run.t.gh_write("secret", "set", APP_KEY, "--env", MERGE_ENV, "--repo", repo, input=key)
-        if not done(_merge_state(run)):
+        if not done(_merge_state(run, env)):
             raise InstallError(f"merge-app: {repo} does not read {summary}")
         return True
 

@@ -45,8 +45,7 @@ class FakeOpenssl:
 
 
 class FakeHttp:
-    """The GitHub REST API: the App (`GET /app`), its installation on `repo` and its token
-    mint. `faults` maps a path
+    """The GitHub REST API: the installation on `repo` and its token mint. `faults` maps a path
     to the exception its call raises; `delay` slows the mint; `expires` is its expiry."""
 
     def __init__(
@@ -74,9 +73,8 @@ class FakeHttp:
         if path in self.faults:
             raise self.faults[path]
         if (method, path) == ("GET", f"/repos/{self.repo}/installation"):
-            return {"id": INSTALLATION, "app_slug": SLUG, "permissions": self.permissions}
-        if (method, path) == ("GET", "/app"):
-            return {"id": int(APP_ID), "slug": SLUG, "client_id": CLIENT_ID}
+            installation = {"id": INSTALLATION, "app_slug": SLUG, "client_id": CLIENT_ID}
+            return {**installation, "permissions": self.permissions}
         assert (method, path) == ("POST", f"/app/installations/{INSTALLATION}/access_tokens")
         time.sleep(self.delay)
         return {"token": TOKEN, "expires_at": iso(self.expires), "permissions": self.permissions}

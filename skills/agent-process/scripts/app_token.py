@@ -79,6 +79,7 @@ class Installation:
     repo: str
     id: int
     slug: str
+    client_id: str
 
 
 class _Openssl:
@@ -180,7 +181,8 @@ def installation(commands: Commands, home: Path, app: App) -> Installation:
         raise manual.NoAgentToken(f"the installation lacks {', '.join(missing)}")
     if permissions.get("administration") == "write":
         raise manual.NoAgentToken("the installation holds administration: write")
-    return Installation(app_id, repo, int(data["id"]), str(data["app_slug"]))
+    slug, client_id = str(data["app_slug"]), str(data["client_id"])
+    return Installation(app_id, repo, int(data["id"]), slug, client_id)
 
 
 def _expiry(text: str) -> float:
