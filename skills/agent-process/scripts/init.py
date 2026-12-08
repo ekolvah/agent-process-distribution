@@ -24,8 +24,7 @@ stops after the plan. Confirmed writes run in a fixed order and print `written` 
 5. workflow  the managed `.github/workflows/agent-process.yml`
 6. review    the managed `.github/workflows/agent-review.yml`, the review gate
 7. task-readings  the managed `.github/workflows/task-readings.yml`, the per-task readings
-8. auto-merge-workflow  the managed `.github/workflows/auto-merge.yml`, which turns on
-                        auto-merge for every same-repository PR as the agent's App
+8. auto-merge-workflow  the managed `.github/workflows/auto-merge.yml`, PR auto-merge
 9. dependabot  the marker block of `.github/dependabot.yml`
 10. quality   `.github/agent-process-quality.json`, seeded only beside a created
              `.pre-commit-config.yaml`; an existing declaration is `unchanged`
@@ -51,9 +50,8 @@ stops after the plan. Confirmed writes run in a fixed order and print `written` 
                    each name's view and filter, then the options; other template views deleted
 24. task-readings-url, -token, -dashboard  from the `grafana` MCP server of `~/.claude.json`:
     the `GRAFANA_URL` variable, the token secret on standard input, the dashboard import
-25-29. protection, agent-variable, approval-ruleset, auto-merge, merge-app: once the
-        installation PR is merged, the steps of `post_merge.py`; the last four only with the
-        agent's App installed
+25-29. protection, agent-variable, approval-ruleset, auto-merge, merge-app: after the merge,
+        the steps of `post_merge.py`; the last four only with the agent's App installed
 
 Steps 15-16 are classified from `gh` reads of the repository's linked Projects and its
 owner's Projects, never from a previous run's output, so a retry reuses a copy that exists.
@@ -154,8 +152,7 @@ CONFIG = "openspec/config.yaml"
 WORKFLOW = ".github/workflows/agent-process.yml"
 REVIEW_WORKFLOW = ".github/workflows/agent-review.yml"
 READINGS_WORKFLOW = ".github/workflows/task-readings.yml"
-AUTO_MERGE = ".github/workflows/auto-merge.yml"
-DEPENDABOT = ".github/dependabot.yml"
+AUTO_MERGE, DEPENDABOT = ".github/workflows/auto-merge.yml", ".github/dependabot.yml"
 PRE_COMMIT = ".pre-commit-config.yaml"
 SETTINGS = ".claude/settings.json"
 CHECK = ".claude/agent-process-check.py"

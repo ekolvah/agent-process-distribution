@@ -916,40 +916,6 @@ def tag_commit(sb: Sandbox, tag: str) -> str:
 
 # Names shared by the `test_init*.py` modules.
 
-LABELS = [
-    "onboarding-branch",
-    "openspec",
-    "config",
-    "workflow",
-    "review",
-    "task-readings",
-    "auto-merge-workflow",
-    "dependabot",
-    "quality",
-    "pre-commit",
-    "settings",
-    "check",
-    "rules",
-    "project-copy",
-    "project-link",
-    "onboarding-commit",
-    "onboarding-issue",
-    "onboarding-push",
-    "onboarding-pr",
-    "pre-push",
-]
-CONSUMER_FILES = {
-    ".github/workflows/agent-process.yml",
-    ".github/workflows/agent-review.yml",
-    ".github/workflows/task-readings.yml",
-    ".github/workflows/auto-merge.yml",
-    ".github/dependabot.yml",
-    ".pre-commit-config.yaml",
-    ".github/agent-process-quality.json",
-    ".claude/settings.json",
-    ".claude/agent-process-check.py",
-    ".claude/rules/agent-process.md",
-}
 MARKETPLACE = "agent-process-marketplace"
 PLUGIN = "agent-process@agent-process-marketplace"
 CHECK_COMMAND = (

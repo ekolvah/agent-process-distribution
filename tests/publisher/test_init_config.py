@@ -23,7 +23,6 @@ import yaml
 from tests.publisher.init_harness import (
     CHECK_COMMAND,
     CHECK_GROUP,
-    CONSUMER_FILES,
     CURRENT,
     HOST,
     MARKETPLACE,
@@ -41,6 +40,7 @@ from tests.publisher.init_harness import (
     snapshot,
     transitions,
 )
+from tests.publisher.init_reads import CONSUMER_FILES
 
 ROOT = Path(__file__).resolve().parents[2]
 

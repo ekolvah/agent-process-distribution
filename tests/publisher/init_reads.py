@@ -9,6 +9,42 @@ from pathlib import Path
 from tests.publisher.app_fakes import CLIENT_ID, KEY_TEXT, SLUG
 from tests.publisher.init_harness import OWNER, REPO_NAME, ROOT, Runner, Sandbox, git
 
+# The plan labels and managed files of a consumer installation.
+LABELS = [
+    "onboarding-branch",
+    "openspec",
+    "config",
+    "workflow",
+    "review",
+    "task-readings",
+    "auto-merge-workflow",
+    "dependabot",
+    "quality",
+    "pre-commit",
+    "settings",
+    "check",
+    "rules",
+    "project-copy",
+    "project-link",
+    "onboarding-commit",
+    "onboarding-issue",
+    "onboarding-push",
+    "onboarding-pr",
+    "pre-push",
+]
+CONSUMER_FILES = {
+    ".github/workflows/agent-process.yml",
+    ".github/workflows/agent-review.yml",
+    ".github/workflows/task-readings.yml",
+    ".github/workflows/auto-merge.yml",
+    ".github/dependabot.yml",
+    ".pre-commit-config.yaml",
+    ".github/agent-process-quality.json",
+    ".claude/settings.json",
+    ".claude/agent-process-check.py",
+    ".claude/rules/agent-process.md",
+}
+
 
 def _refs(path: Path) -> str:
     return git("for-each-ref", "--format=%(refname) %(objectname)", cwd=path)
@@ -52,7 +88,7 @@ def _post_merge_write(args: list[str]) -> str | None:
 def _gh_kind(args: list[str]) -> str:
     """`read`, `copy`, `link`, `issue`, `pr`, `areas`, `login` (the App's token minted for the
     onboarding writes), or a post-merge write: `ruleset`, `variable`, `auto-merge`,
-    `environment`, `secret`, `pr-edit`;
+    `environment`, `pr-edit`, `secret`;
     any other
     `gh` command fails the test."""
     reads = (

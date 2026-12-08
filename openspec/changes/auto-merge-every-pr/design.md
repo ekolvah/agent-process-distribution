@@ -70,7 +70,7 @@ the App or before `merge-app`. The degraded run carries a warning annotation nam
 - [Dependabot PRs may get no Actions secrets under `pull_request_target`; GitHub documents only
   that `pull_request` runs get none] → the run then warns (D5) and the PR is merged by hand;
   the first Dependabot PR after delivery is checked, and a finding becomes an issue.
-- [A rotated key leaves a stale secret: `unchanged` reads names only; a revoked key or an
+- [A rotated key leaves a stale secret, since `unchanged` reads names only; a revoked key or an
   uninstalled App likewise] → the run fails at minting and `wait_for_pr` exits 1 on a check the
   agent cannot fix; the agent then reports it to the person with the ADR's fix (`gh secret
   delete AGENT_APP_KEY --env auto-merge` and a rerun of `init`) instead of fixing rounds.

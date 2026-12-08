@@ -76,7 +76,7 @@ class PostMergeGitHub:
                 "deployment_branch_policy[protected_branches]=false",
                 "deployment_branch_policy[custom_branch_policies]=true",
             ], args
-            environment = {"policy": None, "branches": [], "secrets": {}}
+            environment: dict[str, Any] = {"policy": None, "branches": [], "secrets": {}}
             self.environments.setdefault(name, environment)["policy"] = custom
             return h._done(args, {"name": name, "deployment_branch_policy": custom})
         assert rest == "deployment-branch-policies", args
