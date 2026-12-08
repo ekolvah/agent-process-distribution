@@ -54,3 +54,4 @@ pr,change,task_id,start,merged_at,hours,agent_hours,lines,plan_rounds,code_round
 529,auto-add-filter-named,issue-528,,2026-12-01T07:26:14Z,,,136,1,1,,,,,,telemetry: no token sample of 74e61514-3b93-4e76-90b0-322b5684c165
 541,tls-verifies-a-partial-chain,issue-539,,2026-12-08T05:30:42Z,,,280,2,2,,,,,,telemetry: Grafana query failed: HTTP Error 503: Service Unavailable
 548,auto-merge-every-pr,issue-546,,2026-12-08T13:34:37Z,,,996,4,1,,,,,,telemetry: Grafana query failed: HTTP Error 503: Service Unavailable
+549,parallel-pytest,issue-544,,2026-12-08T14:44:38Z,,,212,2,1,,,,,,telemetry: no token sample of 6d9558b0-4736-49f5-ac24-c58ce2e2f502; telemetry: no token sample of a14fe5cc-a5c4-423d-95ef-d4eb1cd3ecb5
