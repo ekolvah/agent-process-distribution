@@ -4,8 +4,8 @@
 
 ## 1. RED
 
-- [ ] 1.1 In `tests/publisher/test_session_start.py` change `test_session_start_reports_the_marker` to a project that carries the workflow (`lint_harness.ADOPTION_MARKER`, written as `test_plugin.py` does) and an `openspec/config.yaml` without the block (this repository's shape); add `test_session_start_skips_identity_in_an_unadopted_project`: as `test_session_start_skips_identity_outside_the_block`, but its project has a config with the block (`_config_block(CURRENT)`) and no workflow
-- [ ] 1.2 Run `agent-process check_red` on both tests, verify each fails on the identity marker (absent in the first, present in the second), and commit RED with the group 1 ticks
+- [x] 1.1 In `tests/publisher/test_session_start.py` change `test_session_start_reports_the_marker` to a project that carries the workflow (`lint_harness.ADOPTION_MARKER`, written as `test_plugin.py` does) and an `openspec/config.yaml` without the block (this repository's shape); add `test_session_start_skips_identity_in_an_unadopted_project`: as `test_session_start_skips_identity_outside_the_block`, but its project has a config with the block (`_config_block(CURRENT)`) and no workflow
+- [x] 1.2 Run `agent-process check_red` on both tests, verify each fails on the identity marker (absent in the first, present in the second), and commit RED with the group 1 ticks
 
 ## 2. Implementation
 
