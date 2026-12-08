@@ -35,12 +35,12 @@
 
 ## 6. Live identity
 
-- [ ] 6.1 Ask the person to do design D8 for this repository: the App created and installed with those permissions, its key at `~/.claude/agent-process-app.pem`, `git config --global agent-process.app-id <id>`, a classic PAT with `project`, `read:org` and `read:discussion` at `~/.claude/agent-process-board-token`. The agent enters no key or token
-- [ ] 6.2 Show the person the `app_slug` that `app_token.installation` reads and, on their confirmation, run `gh variable set AGENT_BOT --body <slug>` with `person_env()` (design D9); verify `gh variable list` shows it
+- [x] 6.1 Ask the person to do design D8 for this repository: the App created and installed with those permissions, its key at `~/.claude/agent-process-app.pem`, `git config --global agent-process.app-id <id>`, a classic PAT with `project`, `read:org` and `read:discussion` at `~/.claude/agent-process-board-token`. The agent enters no key or token
+- [x] 6.2 Show the person the `app_slug` that `app_token.installation` reads and, on their confirmation, run `gh variable set AGENT_BOT --body <slug>` with `person_env()` (design D9); verify `gh variable list` shows it
 
 ## 7. Deliver
 
-- [ ] 7.1 Run `agent-process archive_change agent-acts-as-a-github-app`; push and run `gh pr create --title "feat: agent-acts-as-a-github-app" --body-file <report>` as the App per design D9. The report names issue 532 as a plain reference, carries the scenario-to-test map and the migration of design, and names goal 1, goal 3, §II, §IV and §VII
+- [x] 7.1 Run `agent-process archive_change agent-acts-as-a-github-app`; push and run `gh pr create --title "feat: agent-acts-as-a-github-app" --body-file <report>` as the App per design D9. The report names issue 532 as a plain reference, carries the scenario-to-test map and the migration of design, and names goal 1, goal 3, §II, §IV and §VII
 - [ ] 7.2 Run `gh pr merge <PR> --auto --squash` and `agent-process wait_for_pr <PR>` as the App per design D9, and handle review threads per the delivery procedure; confirm the PR's author is `<slug>[bot]` and its `agent-review` passed
 
 ## Scenario → test map
