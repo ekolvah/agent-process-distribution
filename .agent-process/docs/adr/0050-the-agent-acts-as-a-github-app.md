@@ -43,8 +43,9 @@ unchanged in substance, the App in place of the bot.
   most restrictive rule wins. `require_last_push_approval` stays off. Updating dismisses an
   approval, so the person updates first and approves last. Auto-merge may carry out the
   person's approval.
-* **D3 — the token per session.** In a project whose `openspec/config.yaml` holds the
-  agent-process block, session start runs `app_token login --dir
+* **D3 — the token per session.** In a project that carries
+  `.github/workflows/agent-process.yml`, the gate of the `PreToolUse` and `SessionEnd` hooks
+  below, session start runs `app_token login --dir
   ${CLAUDE_PLUGIN_DATA}/agent-gh/<session_id>`: it mints a token narrowed to the repository,
   stores it there with `gh auth login --with-token --insecure-storage` (a keyring entry would be
   shared across sessions) and records `refresh-after`, the expiry minus 35 minutes, more than
@@ -114,7 +115,8 @@ session-scoped GitHub credential, as cloud sessions do; the ruleset stays.
 `::test_agent_identity_holds` and `::test_post_merge_steps_are_written` D1 and D6;
 `tests/publisher/test_activate_protection.py::test_approval_ruleset_body` D2;
 `tests/publisher/test_session_start.py::test_session_start_takes_the_agent_token`,
-`::test_session_start_reports_a_missing_identity`, `::test_session_start_reports_the_marker` and
+`::test_session_start_reports_a_missing_identity`, `::test_session_start_reports_the_marker`,
+`::test_session_start_skips_identity_in_an_unadopted_project` and
 `::test_session_start_prunes_only_week_old_session_dirs` D3 and D5;
 `tests/publisher/test_plugin.py::test_plugin_hooks_refresh_the_token_in_an_adopted_repository`
 D3's hooks;
