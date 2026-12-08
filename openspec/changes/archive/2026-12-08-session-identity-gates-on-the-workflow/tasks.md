@@ -14,13 +14,13 @@
 
 ## 3. Verify
 
-- [ ] 3.1 Run `/simplify` without an argument and commit its edits
-- [ ] 3.2 Run `openspec validate --strict --all`
-- [ ] 3.3 Run the `test` that `.github/agent-process-quality.json` declares
+- [x] 3.1 Run `/simplify` without an argument and commit its edits
+- [x] 3.2 Run `openspec validate --strict --all`
+- [x] 3.3 Run the `test` that `.github/agent-process-quality.json` declares
 
 ## 4. Deliver
 
-- [ ] 4.1 Run `agent-process archive_change session-identity-gates-on-the-workflow`, then `gh pr create --title "fix: session-identity-gates-on-the-workflow" --body-file <report>`. The report names the tracking issue as a plain reference and carries the scenario-to-test map, the reproduction and the local cleanup in the proposal's Impact. It names the principles the change interacts with: §I, §IV, §V and §VII
+- [x] 4.1 Run `agent-process archive_change session-identity-gates-on-the-workflow`, then `gh pr create --title "fix: session-identity-gates-on-the-workflow" --body-file <report>`. The report names the tracking issue as a plain reference and carries the scenario-to-test map, the reproduction and the local cleanup in the proposal's Impact. It names the principles the change interacts with: §I, §IV, §V and §VII
 - [ ] 4.2 Run `gh pr merge <PR> --auto --squash`, then `agent-process wait_for_pr <PR>`, and handle review threads per the delivery procedure
 
 ## Scenario → test map
