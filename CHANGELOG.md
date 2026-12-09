@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.36.1](https://github.com/ekolvah/agent-process-distribution/compare/v3.36.0...v3.36.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* readings-dispatch-number-input ([#557](https://github.com/ekolvah/agent-process-distribution/issues/557)) ([678045d](https://github.com/ekolvah/agent-process-distribution/commit/678045ddcce7bf2be2119a781fa65db131cf063c))
+* readings-follow-desktop-sessions ([#555](https://github.com/ekolvah/agent-process-distribution/issues/555)) ([66479ca](https://github.com/ekolvah/agent-process-distribution/commit/66479ca230ac7c6ceaaa544e5fcf6cb8291f5d62))
+
 ## [3.36.0](https://github.com/ekolvah/agent-process-distribution/compare/v3.35.1...v3.36.0) (2026-12-08)
 
 
