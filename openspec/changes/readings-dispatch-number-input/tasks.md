@@ -9,7 +9,7 @@
 
 ## 2. Caller
 
-- [ ] 2.1 Make `pr` of `skills/agent-process/templates/task-readings.yml` (with the template's `$$` escape) and of `.github/workflows/task-readings.yml` match D1; verify `python -m pytest tests/publisher/test_init.py -q`, then commit 2.1 with its tick
+- [x] 2.1 Make `pr` of `skills/agent-process/templates/task-readings.yml` (with the template's `$$` escape) and of `.github/workflows/task-readings.yml` match D1; verify `python -m pytest tests/publisher/test_init.py -q`, then commit 2.1 with its tick
 
 ## 3. Verify
 
