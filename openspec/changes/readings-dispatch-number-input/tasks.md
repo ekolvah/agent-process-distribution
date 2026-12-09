@@ -19,7 +19,7 @@
 
 ## 4. Platform check
 
-- [ ] 4.1 Push the branch, run `gh workflow run task-readings.yml --ref readings-dispatch-number-input -f pr=529` (design D2) and wait for it with `gh run watch <id> --exit-status`; verify its `record` job ran the script (no `Unexpected value` annotation) and row 529 of `task-readings.csv` on `task-readings` was rewritten; a red run from a `telemetry:` gap is reported to the person, not taken as a failure of D1
+- [x] 4.1 Push the branch, run `gh workflow run task-readings.yml --ref readings-dispatch-number-input -f pr=529` (design D2) and wait for it with `gh run watch <id> --exit-status`; verify its `record` job ran the script (no `Unexpected value` annotation) and row 529 of `task-readings.csv` on `task-readings` was rewritten; a red run from a `telemetry:` gap is reported to the person, not taken as a failure of D1
 
 ## 5. Deliver
 
