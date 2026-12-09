@@ -24,7 +24,7 @@
 
 ## 5. Deliver
 
-- [ ] 5.1 Run `agent-process archive_change readings-follow-desktop-sessions`; push and run `gh pr create --title "fix: readings-follow-desktop-sessions" --body-file <report>`. The report names issue 553 as a plain reference, carries the scenario-to-test map and the dropped guard of design D1, and names goal 1, §IV and §VII
+- [x] 5.1 Run `agent-process archive_change readings-follow-desktop-sessions`; push and run `gh pr create --title "fix: readings-follow-desktop-sessions" --body-file <report>`. The report names issue 553 as a plain reference, carries the scenario-to-test map and the dropped guard of design D1, and names goal 1, §IV and §VII
 - [ ] 5.2 Run `gh pr merge <PR> --auto --squash` and `agent-process wait_for_pr <PR>`, and handle review threads per the delivery procedure
 - [ ] 5.3 After the PR merges, run `gh workflow run task-readings.yml -f pr=<N>` for 529, 541, 548, 549 and 551 one after another, waiting for each run to finish; then read `task-readings.csv` on `task-readings` once and verify the five rows have `start`, `cost_usd` and no `telemetry:` gap; report any remaining gap to the person
 
