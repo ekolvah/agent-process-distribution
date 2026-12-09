@@ -54,7 +54,7 @@ pr,change,task_id,start,merged_at,hours,agent_hours,lines,plan_rounds,code_round
 529,auto-add-filter-named,issue-528,,2026-12-01T07:26:14Z,,,136,1,1,,,,,,telemetry: no token sample of 74e61514-3b93-4e76-90b0-322b5684c165
 541,tls-verifies-a-partial-chain,issue-539,2026-12-07T07:09:06Z,2026-12-08T05:30:42Z,22.36,0.68,280,2,2,5.9528,105,3,0,1,
 548,auto-merge-every-pr,issue-546,2026-12-08T11:21:04Z,2026-12-08T13:34:37Z,2.23,0.58,996,4,1,13.3646,218,5,3,3,
-549,parallel-pytest,issue-544,,2026-12-08T14:44:38Z,,,212,2,1,,,,,,telemetry: no token sample of 6d9558b0-4736-49f5-ac24-c58ce2e2f502; telemetry: no token sample of a14fe5cc-a5c4-423d-95ef-d4eb1cd3ecb5
+549,parallel-pytest,issue-544,2026-12-08T06:47:39Z,2026-12-08T14:44:38Z,7.95,1.00,212,2,1,13.1297,216,6,3,2,
 551,session-identity-gates-on-the-workflow,issue-550,,2026-12-08T17:36:15Z,,,263,2,1,,,,,,telemetry: no token sample of b71caf90-c9eb-490c-b201-c531089dc434; telemetry: no token sample of c7d78cbc-82b9-4bfd-97ee-c1d68378aa60
 555,readings-follow-desktop-sessions,issue-553,2026-12-08T18:41:50Z,2026-12-09T05:26:01Z,10.74,0.48,328,2,1,10.9609,184,1,0,1,
 557,readings-dispatch-number-input,issue-556,2026-12-09T05:45:11Z,2026-12-09T06:18:36Z,0.56,0.47,151,1,1,1.3980,43,1,0,0,
