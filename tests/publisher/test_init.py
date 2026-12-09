@@ -316,9 +316,7 @@ def test_task_readings_caller_render() -> None:
     callee = "ekolvah/agent-process-distribution/.github/workflows/reusable-task-readings.yml"
     assert job["uses"] == f"{callee}@v{CURRENT}"
     assert job["with"] == {
-        "pr": (
-            "${{ fromJSON(format('{0}', github.event.pull_request.number || inputs.pr)) }}"
-        ),
+        "pr": "${{ fromJSON(format('{0}', github.event.pull_request.number || inputs.pr)) }}",
         "grafana_url": "${{ vars.GRAFANA_URL }}",
     }
     assert job["secrets"] == {
