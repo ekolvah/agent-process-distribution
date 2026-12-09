@@ -1,5 +1,5 @@
 ---
-status: "accepted"
+status: "deprecated"
 date: 2026-09-12
 decision-makers: repository owner
 consulted: —
@@ -7,6 +7,9 @@ informed: —
 ---
 
 # Project attribution rides the agent telemetry's resource attributes
+
+Status: `init` no longer writes the value; see the setup document's
+[Which label carries the project](../telemetry-measurement-setup.md#which-label-carries-the-project).
 
 ## Context and Problem Statement
 

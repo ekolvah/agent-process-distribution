@@ -64,44 +64,22 @@ The decision and the gate readings are in
 
 ## Which label carries the project
 
-`.claude/settings.json` sets `OTEL_RESOURCE_ATTRIBUTES` to a comma-joined
-`key=value` list:
-
-```
-vcs.repository.name=<owner>/<repository>,vcs.repository.url.full=https://github.com/<owner>/<repository>
-```
-
-Each adoption carries its own value, never this repository's. `init`'s `settings` step
-writes it when nothing is lost: the file is absent, or is in the form `init` writes and sets
-no such variable, and neither `init`'s environment nor `~/.claude/settings.json` sets one.
-Otherwise, while the value does not name the repository, `init` prints a
-`manual telemetry-attribution` row with the value and the reason it left it.
-The URL pair is omitted when the repository has no canonical GitHub URL;
-a guessed one is worse than an absent one.
-
-`vcs.repository.name` and `vcs.repository.url.full` are documented OpenTelemetry
-registry attributes, not invented keys. The identifying attributes
-`service.namespace` and `service.instance.id` were rejected as the project carrier: the
-OTLP-to-Prometheus translation folds them into `job` and `instance`, which would
-orphan the series already accumulated under `job="claude-code"`.
-
-**Observed, not assumed:** the dotted keys survive the translation as
-`vcs_repository_name` and `vcs_repository_url_full`, and they arrive **as labels
-on the token series**, not only on `target_info`. All four `type` values carry
-them. A Prometheus query filtered on this project's value returns the token
-series; the same query with another project's value returns nothing.
-
-In Loki the pairs ride as **per-entry structured metadata**, not as indexed
-stream labels — `service_name` is the only indexed label — so a Loki query must
-select on `service_name` first and filter on the project afterwards.
+The per-task readings select by session id
+([ADR 0038](adr/0038-task-telemetry-follows-the-bound-sessions.md)), so the process attaches
+no project label.
 
 **Desktop sessions carry no project label** (observed 2026-12-08): a session of the Claude
 desktop app exports under `service_name` and `job` `claude-code-desktop`, without
-`vcs_repository_name`, because the project's `env` does not reach its exporter. The per-task
-readings therefore select by session id alone.
+`vcs_repository_name`, because the project's `env` does not reach its exporter.
 
-The carrier is a **list from the first commit** on purpose. `OTEL_RESOURCE_ATTRIBUTES`
-is one string with no merge semantics.
+A CLI session carries one only where the person sets `OTEL_RESOURCE_ATTRIBUTES` to a
+comma-joined `key=value` list such as
+`vcs.repository.name=<owner>/<repository>,vcs.repository.url.full=https://github.com/<owner>/<repository>`.
+The dotted keys arrive as the labels `vcs_repository_name` and `vcs_repository_url_full` on the
+token series, and as per-entry structured metadata in Loki. `init` neither writes nor reads the
+variable; a value an earlier release committed to a consumer's `.claude/settings.json` can be
+deleted (see the precedence note under
+[Two failure conditions](#two-failure-conditions-that-are-usually-silent)).
 
 ## Which labels carry the task
 
@@ -282,9 +260,6 @@ the caller `.github/workflows/task-readings.yml`, pinned to the release. The per
 
 - exports the sessions to their own stack from the `env` block of their user-level
   `~/.claude/settings.json`, as in [What exports what](#what-exports-what);
-- gets `OTEL_RESOURCE_ATTRIBUTES` in the repository's `.claude/settings.json` from `init`'s
-  installation PR, or does its `manual telemetry-attribution` row, as in
-  [Which label carries the project](#which-label-carries-the-project);
 - does the `manual task-readings` row of `init`, printed only for what `init` could not set
   up from the machine's `grafana` MCP server, with the reason
   ([ADR 0048](adr/0048-init-sets-up-task-readings-from-the-grafana-mcp-config.md)): the
@@ -369,15 +344,12 @@ does not take effect. Both were exercised on Claude Code 2.1.265 / 2.1.268, and
   prompt was not exercised, so that half remains untested.
 
 Record both as *not reproduced here*, not as *does not apply*. A reader on a
-different version must check rather than rely on either direction. The direction
-that matters for a mistake is cheap to check: query the token series for
-`vcs_repository_name` and see whether the current project's value is present.
+different version must check rather than rely on either direction.
 
 **Precedence is observed, and it is the sharp edge for an adopter.** With a
 settings `env` value and an inherited process-environment value of the same
 variable set at the same time, the **settings value wins outright**: the
 process-environment value appears nowhere in the telemetry. A settings-level
 `OTEL_RESOURCE_ATTRIBUTES` therefore *replaces* an adopter's own resource-attribute
-set rather than adding to it. An adopter who already sets that variable loses
-their attributes silently once the process writes the settings value, and must
-fold their own pairs into that value by hand.
+set rather than adding to it, silently. Deleting a committed settings value gives
+the machine's own value back.

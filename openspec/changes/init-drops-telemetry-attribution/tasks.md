@@ -15,8 +15,8 @@
 
 ## 3. Docs
 
-- [ ] 3.1 In `.agent-process/docs/telemetry-measurement-setup.md` apply design D4 to *Which label carries the project*, *Adopters* and *Two failure conditions that are usually silent*, saying a consumer's committed value can be deleted; verify `grep -n "OTEL_RESOURCE_ATTRIBUTES\|telemetry-attribution" .agent-process/docs/telemetry-measurement-setup.md` leaves no line saying `init` writes or asks for the value
-- [ ] 3.2 Set ADR 0026 to `status: "deprecated"` with one status line pointing to the setup document's *Which label carries the project* (design D4); commit group 3 with its ticks
+- [x] 3.1 In `.agent-process/docs/telemetry-measurement-setup.md` apply design D4 to *Which label carries the project*, *Adopters* and *Two failure conditions that are usually silent*, saying a consumer's committed value can be deleted; verify `grep -n "OTEL_RESOURCE_ATTRIBUTES\|telemetry-attribution" .agent-process/docs/telemetry-measurement-setup.md` leaves no line saying `init` writes or asks for the value
+- [x] 3.2 Set ADR 0026 to `status: "deprecated"` with one status line pointing to the setup document's *Which label carries the project* (design D4); commit group 3 with its ticks
 
 ## 4. Verify
 
