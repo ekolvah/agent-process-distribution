@@ -9,7 +9,7 @@
 
 ## 2. Queries
 
-- [ ] 2.1 In `.agent-process/scripts/task_readings.py` drop `vcs_repository_name="{repo}"` from `_START_QUERY` and `_ACTIVE_SERIES` and the `repo` argument of their `format` calls (design D1); set `_SELECTOR` to `{service_name=~"claude-code|claude-code-desktop"}` (D2); make the compaction gap `compactions: no compaction row in retention` (D3), and drop `repo` from `_telemetry` and `_telemetry_or_gap` if nothing else reads it; verify `python -m pytest tests/agent_process/test_task_readings.py -q`, then commit 2.1 with its tick
+- [x] 2.1 In `.agent-process/scripts/task_readings.py` drop `vcs_repository_name="{repo}"` from `_START_QUERY` and `_ACTIVE_SERIES` and the `repo` argument of their `format` calls (design D1); set `_SELECTOR` to `{service_name=~"claude-code|claude-code-desktop"}` (D2); make the compaction gap `compactions: no compaction row in retention` (D3), and drop `repo` from `_telemetry` and `_telemetry_or_gap` if nothing else reads it; verify `python -m pytest tests/agent_process/test_task_readings.py -q`, then commit 2.1 with its tick
 
 ## 3. Docs
 

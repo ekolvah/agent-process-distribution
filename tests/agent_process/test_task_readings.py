@@ -97,7 +97,7 @@ class _Grafana:
     A desktop surface carries no `vcs_repository_name` and logs under
     `claude-code-desktop`."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 -- one knob per answer of the stack
         self,
         starts: dict[str, float] | None = None,
         active: dict[str, float] | None = None,
