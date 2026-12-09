@@ -13,8 +13,8 @@
 
 ## 3. Docs
 
-- [ ] 3.1 In `.agent-process/docs/telemetry-measurement-setup.md` add to *Which label carries the project* that desktop-app sessions export under `claude-code-desktop` without `vcs_repository_name` (observed 2026-12-08); make the `start` and `agent_hours` rows of *Per-task readings* and both queries of *Per-task metrics* match D1–D2 (dropping the sentence "`<owner>/<repo>` is the measured repository."), and the compaction rule match D3; verify `grep -n "vcs_repository_name=\"<owner>/<repo>\"" .agent-process/docs/telemetry-measurement-setup.md` prints nothing
-- [ ] 3.2 Amend ADRs 0038, 0026 and 0041 per design D4, each pointing to the setup document's *Which label carries the project*; commit group 3 with its ticks
+- [x] 3.1 In `.agent-process/docs/telemetry-measurement-setup.md` add to *Which label carries the project* that desktop-app sessions export under `claude-code-desktop` without `vcs_repository_name` (observed 2026-12-08); make the `start` and `agent_hours` rows of *Per-task readings* and both queries of *Per-task metrics* match D1–D2 (dropping the sentence "`<owner>/<repo>` is the measured repository."), and the compaction rule match D3; verify `grep -n "vcs_repository_name=\"<owner>/<repo>\"" .agent-process/docs/telemetry-measurement-setup.md` prints nothing
+- [x] 3.2 Amend ADRs 0038, 0026 and 0041 per design D4, each pointing to the setup document's *Which label carries the project*; commit group 3 with its ticks
 
 ## 4. Verify
 

@@ -88,6 +88,8 @@ up carrying the same label.
   setup document rather than left to be discovered.
 * Bad, because the Codex half depends on host state outside this repository, and
   on a per-invocation flag nothing enforces (see below).
+* Bad, because Claude desktop-app sessions carry no `vcs_repository_name`, so a filter on it
+  misses them ([Which label carries the project](../telemetry-measurement-setup.md#which-label-carries-the-project)).
 
 ### The Codex attribution condition
 

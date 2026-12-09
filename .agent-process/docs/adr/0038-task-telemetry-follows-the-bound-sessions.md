@@ -53,7 +53,8 @@ those session ids.**
 * **Export.** After its clean-worktree check, `archive_change` writes the issue's sessions
   into `openspec/changes/<change>/sessions`, which the archive commit carries to the
   readings in CI. A session that starts after the archive is not counted.
-* **Readings.** `task_readings.py` matches `session_id=~"<a>|<b>"`. `start` is the earliest
+* **Readings.** `task_readings.py` matches `session_id=~"<a>|<b>"` and no other label
+  ([Which label carries the project](../telemetry-measurement-setup.md#which-label-carries-the-project)). `start` is the earliest
   token sample of those sessions; a session with no sample is named in `gap`. The columns
   `attempt_id` and `unlaunched_events` leave the CSV, and rule 1 is dropped: the matcher
   excludes a parallel session by construction.
