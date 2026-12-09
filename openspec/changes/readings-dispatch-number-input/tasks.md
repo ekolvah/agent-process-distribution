@@ -4,8 +4,8 @@
 
 ## 1. RED
 
-- [ ] 1.1 In `tests/publisher/test_init.py::test_task_readings_caller_render` expect `pr` to be `${{ fromJSON(format('{0}', github.event.pull_request.number || inputs.pr)) }}` (design D1)
-- [ ] 1.2 Run `agent-process check_red tests/publisher/test_init.py::test_task_readings_caller_render`, verify it fails on the `with` assertion, and commit RED with the group 1 ticks
+- [x] 1.1 In `tests/publisher/test_init.py::test_task_readings_caller_render` expect `pr` to be `${{ fromJSON(format('{0}', github.event.pull_request.number || inputs.pr)) }}` (design D1)
+- [x] 1.2 Run `agent-process check_red tests/publisher/test_init.py::test_task_readings_caller_render`, verify it fails on the `with` assertion, and commit RED with the group 1 ticks
 
 ## 2. Caller
 
