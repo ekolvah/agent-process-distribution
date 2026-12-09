@@ -1,0 +1,41 @@
+{
+  "verdict": "approve",
+  "round": 2,
+  "reviewer": "architect-reviewer",
+  "reasoning": "The drop is the simplest sound design, and with round 1's finding applied both halves of the behaviour change (the write and the row) now have a group-1 test that fails before the code changes.",
+  "classes": {
+    "simpler": {
+      "evidence": "design D1 weighs keep, reword and drop; drop is the minimum (no new code, only removals). Keeping the row without the write, or the write without the row, would each keep code for a label that, after readings-follow-desktop-sessions D1, no reader uses (proposal, Observed; repository grep: only manual.py, init.py, their tests, test_delivery_gate_wiring.py, the root .claude/settings.json, the setup document and ADRs 0026/0037 still name it).",
+      "result": "ok"
+    },
+    "map": {
+      "evidence": "tasks.md Scenario -> test map: Observed done -> test_observed_manual_rows_are_omitted; Unreadable state -> test_unreadable_manual_state_is_printed; the removed requirement -> test_installed_footprint_is_closed (Fresh repository of The installed footprint is closed) and its Migration -> test_update_keeps_consumer_bytes. Every scenario of the delta has an entry, and each named test exists (tests/publisher/test_init_remote.py:82, :569, UNREADABLE at :747; tests/publisher/test_init_config.py:436; the Migration test is now edited in RED task 1.1).",
+      "result": "ok"
+    },
+    "red": {
+      "evidence": "Group 1 now edits two tests and check_red runs both (tasks 1.1-1.2). test_installed_footprint_is_closed fails today on the env written at init.py:555-556. test_update_keeps_consumer_bytes, seeded with another repository's value, fails today on the assertion at test_init_config.py:459, because manual.attribution returns blocked 'sets it to ...' and _attribution_row prints the row (manual.py:381-382, :409-421). Its byte-for-byte assertion holds either way, since a blocked value is never written. Task 2.2 no longer carries the seed. Round 1's finding is closed.",
+      "result": "ok"
+    },
+    "platform": {
+      "evidence": "The design rests on: desktop sessions carry no vcs_repository_name although this repository's project settings set the value (observed: Grafana count by (job, vcs_repository_name) for this planning session, proposal Observed bullet 2; 111 desktop sessions unlabelled over 30 days); no dashboard or alert reads the label (observed: 18 dashboards' JSON, alert rule list empty); a settings value replaces the machine's value in CLI sessions (observed in ADR 0026 and the setup document's precedence paragraph). The vendor page is cited only for what it says, and the proposal states it does not name OTEL_RESOURCE_ATTRIBUTES; OTEL_METRICS_INCLUDE_REPOSITORY is explicitly unobserved and not adopted.",
+      "result": "ok"
+    },
+    "replaced": {
+      "evidence": "Dropped guard: the label excluding a wrong-repository CLI session; design D1 names it and defers to readings-follow-desktop-sessions D1, which removes the label's last reader. Dropped checks: the Unreadable-state clauses on the consumer's settings and env shape go with the only code that read them (manual._settings_env, _attribution_of; design D2); the settings step's own JSON handling in init.py is untouched. TestTelemetryAttribution and the harness items go with their subject (design D3).",
+      "result": "ok"
+    },
+    "catcher": {
+      "evidence": "Design D1's catcher for the dropped guard is the one readings-follow-desktop-sessions D1 names: tests/publisher/test_session_binding.py::test_second_task_in_one_session (:65) and ::test_plan_and_implementation_in_two_sessions (:109), both run by the declared test command (ci_check.py) of task 4.3 and by CI on the PR head. The CLI relabelling risk that change's D1 records disappears here, since init no longer writes the value.",
+      "result": "ok"
+    },
+    "length": {
+      "evidence": "The spec delta adds no words: Observed done loses one clause (the consumer's OTEL_RESOURCE_ATTRIBUTES, 13 words) and Unreadable state loses one (the consumer settings shapes, 19 words); the remaining clauses keep their existing assertions in test_observed_manual_rows_are_omitted and the UNREADABLE cases. The removed requirement's 4 scenarios leave with test_init_attribution.py. No rule text of SKILL.md or always-on.md is touched.",
+      "result": "ok"
+    },
+    "bespoke": {
+      "evidence": "## Standard approach cites the vendor's monitoring-usage page (per-machine carriers, service.name per surface, the OTEL_METRICS_INCLUDE_REPOSITORY opt-in) and OpenTelemetry's session.id, which the readings already select on (ADR 0038): the standard way to identify a task's telemetry, and the design follows it by removing the bespoke per-repository carrier rather than replacing it. The plan adds no script or check; its verification greps (2.1, 3.1) are task steps, not shipped checks.",
+      "result": "ok"
+    }
+  },
+  "scenario_coverage": []
+}
