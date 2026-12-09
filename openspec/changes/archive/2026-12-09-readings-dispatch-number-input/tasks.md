@@ -23,7 +23,7 @@
 
 ## 5. Deliver
 
-- [ ] 5.1 Run `agent-process archive_change readings-dispatch-number-input`; push and run `gh pr create --title "fix: readings-dispatch-number-input" --body-file <report>`. The report names the tracking issue as a plain reference, carries the run of 4.1 and the merged-PR risk of the design, and names goal 1 and §V
+- [x] 5.1 Run `agent-process archive_change readings-dispatch-number-input`; push and run `gh pr create --title "fix: readings-dispatch-number-input" --body-file <report>`. The report names the tracking issue as a plain reference, carries the run of 4.1 and the merged-PR risk of the design, and names goal 1 and §V
 - [ ] 5.2 Run `gh pr merge <PR> --auto --squash` and `agent-process wait_for_pr <PR>`, and handle review threads per the delivery procedure
 - [ ] 5.3 After the PR merges, verify this PR's `pull_request` run of `task-readings.yml` succeeds; then run `gh workflow run task-readings.yml -f pr=<N>` for 541, 548, 549 and 551 one after another, waiting for each run to finish; read `task-readings.csv` on `task-readings` once and report each of the five rows' `start`, `cost_usd` and any remaining gap to the person
 
