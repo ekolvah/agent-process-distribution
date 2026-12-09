@@ -645,7 +645,7 @@ def _seeds_quality(root: Path) -> bool:
     return text is None or not text.strip()
 
 
-def _consumer_steps(ctx: Context, repo: str) -> list[Step]:
+def _consumer_steps(ctx: Context) -> list[Step]:
     seed = _seeds_quality(ctx.root)
     return [
         _openspec(ctx),
@@ -933,7 +933,7 @@ def _run(
             )
             return _hand_off(ctx, argv, tree)
     owner, name, default, linked = _repository(ctx)
-    consumer = _consumer_steps(ctx, f"{owner}/{name}")
+    consumer = _consumer_steps(ctx)
     empty = not default
     if empty:
         default = _settings_default(ctx, owner, name)
