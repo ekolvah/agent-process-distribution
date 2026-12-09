@@ -58,3 +58,4 @@ pr,change,task_id,start,merged_at,hours,agent_hours,lines,plan_rounds,code_round
 551,session-identity-gates-on-the-workflow,issue-550,2026-12-08T14:41:47Z,2026-12-08T17:36:15Z,2.91,0.54,263,2,1,11.0265,169,2,0,2,
 555,readings-follow-desktop-sessions,issue-553,2026-12-08T18:41:50Z,2026-12-09T05:26:01Z,10.74,0.48,328,2,1,10.9609,184,1,0,1,
 557,readings-dispatch-number-input,issue-556,2026-12-09T05:45:11Z,2026-12-09T06:18:36Z,0.56,0.47,151,1,1,1.3980,43,1,0,0,
+559,init-drops-telemetry-attribution,issue-554,2026-12-08T19:03:14Z,2026-12-09T17:40:58Z,22.63,0.59,648,2,1,10.1579,209,6,1,1,
