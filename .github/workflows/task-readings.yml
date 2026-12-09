@@ -22,7 +22,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged
     uses: "ekolvah/agent-process-distribution/.github/workflows/reusable-task-readings.yml@main"
     with:
-      pr: ${{ github.event.pull_request.number || inputs.pr }}
+      pr: ${{ fromJSON(format('{0}', github.event.pull_request.number || inputs.pr)) }}
       grafana_url: ${{ vars.GRAFANA_URL }}
     secrets:
       grafana_service_account_token: ${{ secrets.GRAFANA_SERVICE_ACCOUNT_TOKEN }}
