@@ -4,8 +4,8 @@
 
 ## 1. RED
 
-- [ ] 1.1 In `tests/agent_process/test_task_readings.py` give `_Grafana` a `surface` (`"cli"` default, or `"desktop"`): `prometheus` returns nothing for a desktop surface when the query holds `vcs_repository_name`; `loki` returns nothing unless the query's `service_name` matcher matches the surface's service (`claude-code` or `claude-code-desktop`). Parametrize `test_task_pr_merged` over both surfaces (ids `cli`, `desktop`) with the same expected row, and drop its `vcs_repository_name="o/r"` assertion and that token in `test_agent_time_recorded`
-- [ ] 1.2 Run `agent-process check_red "tests/agent_process/test_task_readings.py::test_task_pr_merged[desktop]"`, verify it fails on the repository filter, and commit RED with the group 1 ticks
+- [x] 1.1 In `tests/agent_process/test_task_readings.py` give `_Grafana` a `surface` (`"cli"` default, or `"desktop"`): `prometheus` returns nothing for a desktop surface when the query holds `vcs_repository_name`; `loki` returns nothing unless the query's `service_name` matcher matches the surface's service (`claude-code` or `claude-code-desktop`). Parametrize `test_task_pr_merged` over both surfaces (ids `cli`, `desktop`) with the same expected row, and drop its `vcs_repository_name="o/r"` assertion and that token in `test_agent_time_recorded`
+- [x] 1.2 Run `agent-process check_red "tests/agent_process/test_task_readings.py::test_task_pr_merged[desktop]"`, verify it fails on the repository filter, and commit RED with the group 1 ticks
 
 ## 2. Queries
 
