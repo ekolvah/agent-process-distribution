@@ -61,18 +61,17 @@ ARCHIVE = Path("openspec") / "changes" / "archive"
 _TOKEN = re.compile(r"tracking issue (<N>|\d+)")
 _START_QUERY = (
     "min by (session_id) (min_over_time(timestamp(claude_code_token_usage_tokens_total"
-    '{{session_id=~"{sessions}",vcs_repository_name="{repo}"}})[30d:1m]))'
+    '{{session_id=~"{sessions}"}})[30d:1m]))'
 )
 # A counter's maximum is its total while it does not reset; a session that reset is dropped.
 _ACTIVE_SERIES = (
-    'claude_code_active_time_seconds_total{{session_id=~"{sessions}",'
-    'vcs_repository_name="{repo}",type="cli"}}[{window}s]'
+    'claude_code_active_time_seconds_total{{session_id=~"{sessions}",type="cli"}}[{window}s]'
 )
 _ACTIVE_QUERY = (
     "sum by (session_id) (max_over_time({series}))"
     " and on (session_id) (sum by (session_id) (resets({series})) == 0)"
 )
-_SELECTOR = '{{service_name="claude-code"}} | vcs_repository_name="{repo}"'
+_SELECTOR = '{service_name=~"claude-code|claude-code-desktop"}'
 _COST_QUERY = (
     'sum(sum_over_time({selector} | session_id=~"{sessions}" | event_name="api_request"'
     " | unwrap cost_usd [{window}s]))"
@@ -205,25 +204,22 @@ def _count_cells(rows: Sequence[Mapping[str, object]]) -> Cells:
     return cells, gaps
 
 
-def _telemetry(grafana: Grafana, repo: str, sessions: Sequence[str], merged: float) -> Cells:
+def _telemetry(grafana: Grafana, sessions: Sequence[str], merged: float) -> Cells:
     matcher = "|".join(sessions)
-    starts = _by_session(
-        grafana.prometheus(_START_QUERY.format(sessions=matcher, repo=repo), merged)
-    )
+    starts = _by_session(grafana.prometheus(_START_QUERY.format(sessions=matcher), merged))
     gaps = [f"telemetry: no token sample of {s}" for s in sessions if s not in starts]
     if not starts:
         return {}, gaps
     start = min(starts.values())
     window = max(1, math.ceil(merged - start))
-    selector = _SELECTOR.format(repo=repo)
     cost = grafana.loki(
-        _COST_QUERY.format(selector=selector, sessions=matcher, window=window), merged
+        _COST_QUERY.format(selector=_SELECTOR, sessions=matcher, window=window), merged
     )
     counts = grafana.loki(
-        _COUNTS_QUERY.format(selector=selector, sessions=matcher, window=window), merged
+        _COUNTS_QUERY.format(selector=_SELECTOR, sessions=matcher, window=window), merged
     )
     cells = {"start": _iso(start), "hours": f"{(merged - start) / 3600:.2f}"}
-    series = _ACTIVE_SERIES.format(sessions=matcher, repo=repo, window=window)
+    series = _ACTIVE_SERIES.format(sessions=matcher, window=window)
     active = _by_session(grafana.prometheus(_ACTIVE_QUERY.format(series=series), merged))
     missing = [s for s in starts if s not in active]
     if missing:
@@ -240,17 +236,17 @@ def _telemetry(grafana: Grafana, repo: str, sessions: Sequence[str], merged: flo
     if "compactions" not in cells:
         seen = any(_labels(row).get("event_name") == "compaction" for row in counts)
         if not seen:
-            lookback = grafana.loki(_COMPACTION_LOOKBACK.format(selector=selector), merged)
+            lookback = grafana.loki(_COMPACTION_LOOKBACK.format(selector=_SELECTOR), merged)
             seen = sum(_value(sample) for sample in lookback) > 0
         if seen:
             cells["compactions"] = "0"
         else:
-            gaps.append(f"compactions: no compaction row of {repo} in retention")
+            gaps.append("compactions: no compaction row in retention")
     return cells, gaps
 
 
 def _telemetry_or_gap(
-    environ: Mapping[str, str], grafana: Grafana, repo: str, sessions: Sequence[str], merged: float
+    environ: Mapping[str, str], grafana: Grafana, sessions: Sequence[str], merged: float
 ) -> Cells:
     if not sessions:
         return {}, ["telemetry: no bound session"]
@@ -258,7 +254,7 @@ def _telemetry_or_gap(
     if unset:
         return {}, [f"telemetry: unset {', '.join(unset)}"]
     try:
-        return _telemetry(grafana, repo, sessions, merged)
+        return _telemetry(grafana, sessions, merged)
     except (OSError, RuntimeError, ValueError) as exc:
         return {}, [f"telemetry: Grafana query failed: {' '.join(str(exc).split())}"]
 
@@ -294,8 +290,7 @@ def _parse_options(argv: Sequence[str]) -> argparse.Namespace:
 def _record(
     options: argparse.Namespace, environ: Mapping[str, str], github: GitHub, grafana: Grafana
 ) -> int:
-    repo = environ.get("GITHUB_REPOSITORY", "")
-    if not repo:
+    if not environ.get("GITHUB_REPOSITORY"):
         raise RuntimeError("GITHUB_REPOSITORY is unset")
     pull = github.pull_request(options.pr)
     change = str(pull.get("headRefName") or "")
@@ -310,7 +305,7 @@ def _record(
     for cells, cell_gaps in (
         _plan_rounds(change_dir),
         _github_cells(pull),
-        _telemetry_or_gap(environ, grafana, repo, _sessions(change_dir), merged),
+        _telemetry_or_gap(environ, grafana, _sessions(change_dir), merged),
     ):
         row.update(cells)
         gaps.extend(cell_gaps)

@@ -12,6 +12,7 @@ import re
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Literal
 
 import pytest
 
@@ -93,21 +94,25 @@ _COST_PER_REQUEST = 0.0625
 
 class _Grafana:
     """Answers from per-session data, keeping only the sessions the query's
-    `session_id=~"…"` matcher names and grouping by `event_name` and its fields."""
+    `session_id=~"…"` matcher names and grouping by `event_name` and its fields.
+    A desktop surface carries no `vcs_repository_name` and logs under
+    `claude-code-desktop`."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 -- one knob per answer of the stack
         self,
         starts: dict[str, float] | None = None,
         active: dict[str, float] | None = None,
         events: list[_Event] | None = None,
         lookback: int = 0,
         error: Exception | None = None,
+        surface: Literal["cli", "desktop"] = "cli",
     ) -> None:
         self.starts = {"s-a": _START, "s-b": _START + 600} if starts is None else starts
         self.active = {"s-a": 1800, "s-b": 900} if active is None else active
         self.events = _EVENTS + _PARALLEL if events is None else events
         self.lookback = lookback
         self.error = error
+        self.surface = surface
         self.calls: list[tuple[str, str, float]] = []
 
     @staticmethod
@@ -115,10 +120,20 @@ class _Grafana:
         matcher = re.search(r'session_id=~"([^"]*)"', query)
         return matcher is not None and re.fullmatch(matcher.group(1), session) is not None
 
+    def _labelled(self, query: str) -> bool:
+        return self.surface == "cli" or "vcs_repository_name" not in query
+
+    def _service(self, query: str) -> bool:
+        service = "claude-code" if self.surface == "cli" else "claude-code-desktop"
+        matcher = re.search(r'service_name=~"([^"]*)"', query)
+        return matcher is not None and re.fullmatch(matcher.group(1), service) is not None
+
     def prometheus(self, query: str, time: float) -> Sequence[Mapping[str, object]]:
         self.calls.append(("prometheus", query, time))
         if self.error is not None:
             raise self.error
+        if not self._labelled(query):
+            return []
         per_session = (
             self.active if "claude_code_active_time_seconds_total" in query else self.starts
         )
@@ -128,6 +143,8 @@ class _Grafana:
 
     def loki(self, query: str, time: float) -> Sequence[Mapping[str, object]]:
         self.calls.append(("loki", query, time))
+        if not (self._labelled(query) and self._service(query)):
+            return []
         if "[30d]" in query:
             return [_sample({}, self.lookback)] if self.lookback else []
         mine = [e for e in self.events if self._matches(query, e[0])]
@@ -213,9 +230,10 @@ _TELEMETRY = (
 )
 
 
-def test_task_pr_merged(tmp_path: Path) -> None:
+@pytest.mark.parametrize("surface", ["cli", "desktop"])
+def test_task_pr_merged(tmp_path: Path, surface: Literal["cli", "desktop"]) -> None:
     path = _csv(_tree(tmp_path))
-    grafana = _Grafana()
+    grafana = _Grafana(surface=surface)
     code = _run(tmp_path, _GitHub(_pull()), grafana)
 
     assert code == 0
@@ -241,7 +259,6 @@ def test_task_pr_merged(tmp_path: Path) -> None:
     }
     queries = [query for kind, query, _ in grafana.calls if kind in ("prometheus", "loki")]
     assert all('session_id=~"s-a|s-b"' in q for q in queries if "[30d]" not in q)
-    assert all('vcs_repository_name="o/r"' in q for q in queries)
     assert not any("task_id" in q for q in queries)
 
 
@@ -339,7 +356,6 @@ def test_agent_time_recorded(tmp_path: Path) -> None:
         'type="cli"',
         "resets(",
         'session_id=~"s-a|s-b"',
-        'vcs_repository_name="o/r"',
         "[5400s]",
     ):
         assert token in query

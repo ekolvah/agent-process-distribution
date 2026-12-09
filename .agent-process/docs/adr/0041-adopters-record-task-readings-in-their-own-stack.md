@@ -9,8 +9,9 @@ decision-makers: ekolvah
 ## Context and Problem Statement
 
 Only this repository recorded per-task readings: the workflow was not installed in adopters,
-and they held no Grafana credentials. Their sessions already export under
-`vcs_repository_name="<owner>/<repo>"`
+and they held no Grafana credentials. Their sessions (CLI sessions only:
+[Which label carries the project](../telemetry-measurement-setup.md#which-label-carries-the-project))
+already export under `vcs_repository_name="<owner>/<repo>"`
 ([ADR 0026](0026-project-attribution-rides-the-telemetry-resource-attributes.md)), so only the
 recording was missing. [ADR 0029](0029-telemetry-leaves-the-v2-migration.md) left open whose
 backend an adopter's telemetry belongs to.

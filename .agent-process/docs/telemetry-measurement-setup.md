@@ -95,6 +95,11 @@ In Loki the pairs ride as **per-entry structured metadata**, not as indexed
 stream labels — `service_name` is the only indexed label — so a Loki query must
 select on `service_name` first and filter on the project afterwards.
 
+**Desktop sessions carry no project label** (observed 2026-12-08): a session of the Claude
+desktop app exports under `service_name` and `job` `claude-code-desktop`, without
+`vcs_repository_name`, because the project's `env` does not reach its exporter. The per-task
+readings therefore select by session id alone.
+
 The carrier is a **list from the first commit** on purpose. `OTEL_RESOURCE_ATTRIBUTES`
 is one string with no merge semantics.
 
@@ -238,10 +243,10 @@ caller's default branch; the caller passes its repository variable `GRAFANA_URL`
 | Column | Source |
 | --- | --- |
 | `task_id` | `issue-<N>`, the tracking token of the archived `tasks.md` |
-| `start` | The earliest first token sample of the bound sessions, at merge time: `min by (session_id) (min_over_time(timestamp(claude_code_token_usage_tokens_total{session_id=~"<a>\|<b>",vcs_repository_name="<owner>/<repo>"})[30d:1m]))` |
+| `start` | The earliest first token sample of the bound sessions, at merge time: `min by (session_id) (min_over_time(timestamp(claude_code_token_usage_tokens_total{session_id=~"<a>\|<b>"})[30d:1m]))` |
 | `merged_at`, `lines` | `gh pr view`; lines are additions plus deletions, plan artifacts included |
 | `hours` | `merged_at` minus `start` |
-| `agent_hours` | The bound sessions' `type="cli"` (tool execution and AI responses) active time over `start` to `merged_at`, at merge time: with `S` = `claude_code_active_time_seconds_total{session_id=~"<a>\|<b>",vcs_repository_name="<owner>/<repo>",type="cli"}[<window>s]`, `sum by (session_id) (max_over_time(S)) and on (session_id) (sum by (session_id) (resets(S)) == 0)`, summed. A session with a token sample that is missing from the answer (its counter reset, or it has no active-time sample) leaves the cell empty under `agent_hours: no reset-free active time of <id>` |
+| `agent_hours` | The bound sessions' `type="cli"` (tool execution and AI responses) active time over `start` to `merged_at`, at merge time: with `S` = `claude_code_active_time_seconds_total{session_id=~"<a>\|<b>",type="cli"}[<window>s]`, `sum by (session_id) (max_over_time(S)) and on (session_id) (sum by (session_id) (resets(S)) == 0)`, summed. A session with a token sample that is missing from the answer (its counter reset, or it has no active-time sample) leaves the cell empty under `agent_hours: no reset-free active time of <id>` |
 | `plan_rounds` | `round` of the archived `architect-review.json` |
 | `code_rounds` | Distinct heads in the review job's `Reviewed head SHA:` comments; one round is no rework |
 | `cost_usd`, `api_requests`, `failed`, `denied`, `compactions` | The [Per-task metrics](#per-task-metrics) queries over `start` to `merged_at`, by the zero-versus-missing rules there |
@@ -300,18 +305,18 @@ token, so a private repository's query fails with 404 beside the other repositor
 A task's cost, failed and denied tool calls, and context compactions come from two Loki
 queries, run in Explore over a time range that covers the task's sessions. Every event
 attribute is per-entry structured metadata, so label filters and `unwrap` read it with no
-parser stage. `<owner>/<repo>` is the measured repository.
+parser stage.
 
 ```logql
 # Cost in USD
 sum(sum_over_time(
-  {service_name="claude-code"} | vcs_repository_name="<owner>/<repo>"
+  {service_name=~"claude-code|claude-code-desktop"}
   | session_id=~"<a>|<b>" | event_name="api_request"
   | unwrap cost_usd [$__range]))
 
 # Counts
 sum by (event_name, success, decision) (count_over_time(
-  {service_name="claude-code"} | vcs_repository_name="<owner>/<repo>"
+  {service_name=~"claude-code|claude-code-desktop"}
   | session_id=~"<a>|<b>"
   | event_name=~"api_request|tool_result|tool_decision|compaction" [$__range]))
 ```
@@ -341,7 +346,7 @@ An absent row is a zero only when its field is shown to exist. The `success="tru
 `decision="accept"` rows show it for failed and denied, and a row with an empty field
 means a rename. A compaction has no such companion: a missing `compaction` row is 0 only
 if the counts query over the whole Loki retention returns some `compaction` row of the
-repository; otherwise the reading is missing. A task with no cost row exported nothing
+stack; otherwise the reading is missing. A task with no cost row exported nothing
 and is recorded as missing, not as zero.
 
 A window is rejected when the [Per-session totals](#per-session-totals) comparison differs
