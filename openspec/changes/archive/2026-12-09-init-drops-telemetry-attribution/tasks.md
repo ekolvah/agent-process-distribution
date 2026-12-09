@@ -26,7 +26,7 @@
 
 ## 5. Deliver
 
-- [ ] 5.1 Run `agent-process archive_change init-drops-telemetry-attribution`; push and run `gh pr create --title "fix: init-drops-telemetry-attribution" --body-file <report>`. The report names the tracking issue as a plain reference, carries the scenario-to-test map and the guard given up in design D1, and names goal 1 and §VII
+- [x] 5.1 Run `agent-process archive_change init-drops-telemetry-attribution`; push and run `gh pr create --title "fix: init-drops-telemetry-attribution" --body-file <report>`. The report names the tracking issue as a plain reference, carries the scenario-to-test map and the guard given up in design D1, and names goal 1 and §VII
 - [ ] 5.2 Run `gh pr merge <PR> --auto --squash` and `agent-process wait_for_pr <PR>`, and handle review threads per the delivery procedure
 
 ## Scenario → test map
