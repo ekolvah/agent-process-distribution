@@ -89,7 +89,7 @@ def test_installed_footprint_is_closed(sandbox: Sandbox) -> None:
     changed = git("diff", "--name-only", "main..HEAD", cwd=sandbox.root)
     assert set(changed.splitlines()) == set(init.OPENSPEC_OUTPUT) | CONSUMER_FILES
     settings = json.loads((sandbox.root / ".claude" / "settings.json").read_text(encoding="utf-8"))
-    assert settings == {**fresh_settings(), "env": {"OTEL_RESOURCE_ATTRIBUTES": ATTRIBUTION}}
+    assert settings == fresh_settings()
 
 
 def test_remote_writes_are_project_and_pr(sandbox: Sandbox) -> None:

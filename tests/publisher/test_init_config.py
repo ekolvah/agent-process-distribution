@@ -435,8 +435,8 @@ def test_seeded_format_keeps_the_check(tmp_path: Path, ruff_toml: str | None) ->
 
 def test_update_keeps_consumer_bytes(sandbox: Sandbox, capfd: pytest.CaptureFixture[str]) -> None:
     """CRLF stays CRLF, a missing final newline stays missing, and a settings file in another
-    form that already holds both keys and the attribution is not rewritten and prints no
-    `telemetry-attribution` row."""
+    form that already holds both keys is not rewritten; a consumer's own
+    `env.OTEL_RESOURCE_ATTRIBUTES` stays and prints no row."""
     init = load_init()
     _installed(init, sandbox)
     config = sandbox.root / "openspec" / "config.yaml"
@@ -447,7 +447,9 @@ def test_update_keeps_consumer_bytes(sandbox: Sandbox, capfd: pytest.CaptureFixt
         + b"# tail without newline"
     )
     settings = sandbox.root / ".claude" / "settings.json"
-    four_spaces = json.dumps(json.loads(settings.read_text(encoding="utf-8")), indent=4)
+    data = json.loads(settings.read_text(encoding="utf-8"))
+    data["env"] = {"OTEL_RESOURCE_ATTRIBUTES": "vcs.repository.name=other/repo"}
+    four_spaces = json.dumps(data, indent=4)
     settings.write_text(four_spaces, encoding="utf-8")
     assert install(init, sandbox, "--confirm") == 0
 

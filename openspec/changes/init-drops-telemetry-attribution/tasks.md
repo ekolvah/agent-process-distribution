@@ -4,8 +4,8 @@
 
 ## 1. RED
 
-- [ ] 1.1 In `tests/publisher/test_init_remote.py::test_installed_footprint_is_closed` expect `settings == fresh_settings()` (no `env`); in `tests/publisher/test_init_config.py::test_update_keeps_consumer_bytes` seed `env.OTEL_RESOURCE_ATTRIBUTES` naming another repository into the four-space file, so the test pins that a consumer's value is left byte-for-byte and prints no row (spec delta, *Migration*), and drop the attribution from its docstring
-- [ ] 1.2 Run `agent-process check_red "tests/publisher/test_init_remote.py::test_installed_footprint_is_closed" "tests/publisher/test_init_config.py::test_update_keeps_consumer_bytes"`, verify the first fails on the extra `env` and the second on the printed `manual telemetry-attribution` row, and commit RED with the group 1 ticks
+- [x] 1.1 In `tests/publisher/test_init_remote.py::test_installed_footprint_is_closed` expect `settings == fresh_settings()` (no `env`); in `tests/publisher/test_init_config.py::test_update_keeps_consumer_bytes` seed `env.OTEL_RESOURCE_ATTRIBUTES` naming another repository into the four-space file, so the test pins that a consumer's value is left byte-for-byte and prints no row (spec delta, *Migration*), and drop the attribution from its docstring
+- [x] 1.2 Run `agent-process check_red "tests/publisher/test_init_remote.py::test_installed_footprint_is_closed" "tests/publisher/test_init_config.py::test_update_keeps_consumer_bytes"`, verify the first fails on the extra `env` and the second on the printed `manual telemetry-attribution` row, and commit RED with the group 1 ticks
 
 ## 2. Code and tests
 
