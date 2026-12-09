@@ -52,7 +52,7 @@ pr,change,task_id,start,merged_at,hours,agent_hours,lines,plan_rounds,code_round
 522,check-passes-seeded-format,issue-521,2026-11-15T10:37:37Z,2026-11-15T14:37:46Z,4.00,0.68,232,4,1,9.4422,191,5,0,0,
 526,archive-validates-main-specs,issue-525,2026-11-27T17:33:17Z,2026-11-28T04:50:04Z,11.28,0.82,484,5,1,12.2302,222,5,0,1,
 529,auto-add-filter-named,issue-528,,2026-12-01T07:26:14Z,,,136,1,1,,,,,,telemetry: no token sample of 74e61514-3b93-4e76-90b0-322b5684c165
-541,tls-verifies-a-partial-chain,issue-539,,2026-12-08T05:30:42Z,,,280,2,2,,,,,,telemetry: Grafana query failed: HTTP Error 503: Service Unavailable
+541,tls-verifies-a-partial-chain,issue-539,2026-12-07T07:09:06Z,2026-12-08T05:30:42Z,22.36,0.68,280,2,2,5.9528,105,3,0,1,
 548,auto-merge-every-pr,issue-546,,2026-12-08T13:34:37Z,,,996,4,1,,,,,,telemetry: Grafana query failed: HTTP Error 503: Service Unavailable
 549,parallel-pytest,issue-544,,2026-12-08T14:44:38Z,,,212,2,1,,,,,,telemetry: no token sample of 6d9558b0-4736-49f5-ac24-c58ce2e2f502; telemetry: no token sample of a14fe5cc-a5c4-423d-95ef-d4eb1cd3ecb5
 551,session-identity-gates-on-the-workflow,issue-550,,2026-12-08T17:36:15Z,,,263,2,1,,,,,,telemetry: no token sample of b71caf90-c9eb-490c-b201-c531089dc434; telemetry: no token sample of c7d78cbc-82b9-4bfd-97ee-c1d68378aa60
