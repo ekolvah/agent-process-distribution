@@ -1,0 +1,41 @@
+{
+  "verdict": "approve",
+  "round": 1,
+  "reviewer": "architect-reviewer",
+  "reasoning": "The root cause is observed (run 48236515141 rejects line 25, the `pr:` value, of the caller on main), the fix is two pinned lines with a RED on the existing render test, and its only unobserved path, the merged-PR operand, is named in Risks with a traced post-merge catcher and a recovery through the dispatch path task 4.1 observes.",
+  "classes": {
+    "simpler": {
+      "evidence": "design.md D1 weighs `github.event.pull_request.number || fromJSON(inputs.pr)` (rests on undocumented `||` short-circuit) and a `string` callee input (changes the interface pinned adopters call with a number); neither is simpler in risk, and a one-operand fix leaves the merged-PR path equally unobserved before merge. D1 is the smallest expression whose both operands go through documented functions.",
+      "result": "ok"
+    },
+    "map": {
+      "evidence": "`skip_specs: true`; proposal names the existing requirements: distribution's `Task-readings caller render` (spec.md:958, 'exactly the inputs ... the callee declares', which a string-valued `pr` violates) and measurement's dispatch re-record. tasks.md maps to the existing `tests/publisher/test_init.py::test_task_readings_caller_render`, which asserts the template's `with` and that the repository's caller equals it but for the ref (test_init.py:318-331), so both edited files are pinned.",
+      "result": "ok"
+    },
+    "red": {
+      "evidence": "Task 1.1 changes the `with` expectation of the existing render test to D1's expression; 1.2 runs `check_red` and requires failure on that assertion before 2.1 edits the template and caller. The template is rendered by `string.Template` (init.py:181-183), so `{0}` needs no escape and only the `$$` that 2.1 names.",
+      "result": "ok"
+    },
+    "platform": {
+      "evidence": "(1) A dispatch's `inputs.pr` reaches the callee as a string: observed, run 48236515141 (workflow_dispatch, failure) with the error at line 25 col 11, the `pr:` value of .github/workflows/task-readings.yml on main; the merged-PR path passing a number is observed by run 48235975064 (pull_request, success). (2) `fromJSON` converts a string to a number: the reference quoted under Standard approach, and observed before merge by task 4.1's dispatch of the branch's caller (`gh workflow run --ref`, callee still `@main`). (3) `format('{0}', <number>)` yielding the digits on the merged-PR path is not observable before merge; Risks names it, and a failure there loses only rows that the dispatch path observed in 4.1 re-records.",
+      "result": "ok"
+    },
+    "replaced": {
+      "evidence": "The one replaced input is the `pr` expression of the caller and its template; design D1 lists the old operand and both triggers it covers. No guard is dropped: the job `if`, the dispatch input's `type: number` and the callee's `type: number` stay.",
+      "result": "ok"
+    },
+    "catcher": {
+      "evidence": "Dispatch path: task 4.1's branch dispatch, before archive and PR (Platform check group). Merged-PR path: this PR's own `pull_request: closed` run, which evaluates the merged caller with the new expression against the `@main` callee; task 5.3 verifies it succeeds first, before re-recording 541, 548, 549 and 551, and reports remaining gaps to the person; Risks names the rollback (revert the two lines).",
+      "result": "ok"
+    },
+    "length": {
+      "evidence": "The plan adds or edits no rule, skill or spec sentence: `skip_specs: true`, and the edited files are two workflow files and one test.",
+      "result": "ok"
+    },
+    "bespoke": {
+      "evidence": "Standard approach cites GitHub's expressions reference, whose stated conversion of a string to a number is `fromJSON()`; D1 follows it and adds `format` only so both triggers present a string. The plan adds no script or check: the existing render test carries the pin.",
+      "result": "ok"
+    }
+  },
+  "scenario_coverage": []
+}
