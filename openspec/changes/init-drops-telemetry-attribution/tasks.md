@@ -9,9 +9,9 @@
 
 ## 2. Code and tests
 
-- [ ] 2.1 Remove from `skills/agent-process/scripts/manual.py` and `init.py` what design D2 lists; verify `grep -ni "attribution\|PROJECT_SETTINGS\|_settings_env" skills/agent-process/scripts/manual.py skills/agent-process/scripts/init.py` prints nothing
-- [ ] 2.2 Delete `tests/publisher/test_init_attribution.py`; in `test_init_remote.py` drop the `project_settings` line of `test_observed_manual_rows_are_omitted`, the `project-settings-shape` and `project-settings-value` cases of `UNREADABLE`, and `telemetry-attribution` from `user-settings-malformed`; drop the harness items of design D3 and the `OTEL_RESOURCE_ATTRIBUTES` line and clause of `conftest.py::_no_session`
-- [ ] 2.3 Drop `OTEL_RESOURCE_ATTRIBUTES` from the root `.claude/settings.json`, and `_resource_attributes` and `TestTelemetryAttribution` from `tests/agent_process/test_delivery_gate_wiring.py` (design D3); verify `python -m pytest tests/publisher tests/agent_process/test_delivery_gate_wiring.py -q`, then commit group 2 with its ticks
+- [x] 2.1 Remove from `skills/agent-process/scripts/manual.py` and `init.py` what design D2 lists; verify `grep -ni "attribution\|PROJECT_SETTINGS\|_settings_env" skills/agent-process/scripts/manual.py skills/agent-process/scripts/init.py` prints nothing
+- [x] 2.2 Delete `tests/publisher/test_init_attribution.py`; in `test_init_remote.py` drop the `project_settings` line of `test_observed_manual_rows_are_omitted`, the `project-settings-shape` and `project-settings-value` cases of `UNREADABLE`, and `telemetry-attribution` from `user-settings-malformed`; drop the harness items of design D3 and the `OTEL_RESOURCE_ATTRIBUTES` line and clause of `conftest.py::_no_session`
+- [x] 2.3 Drop `OTEL_RESOURCE_ATTRIBUTES` from the root `.claude/settings.json`, and `_resource_attributes` and `TestTelemetryAttribution` from `tests/agent_process/test_delivery_gate_wiring.py` (design D3); verify `python -m pytest tests/publisher tests/agent_process/test_delivery_gate_wiring.py -q`, then commit group 2 with its ticks
 
 ## 3. Docs
 

@@ -24,7 +24,6 @@ import pytest
 
 from tests.publisher.app_fakes import TOKEN
 from tests.publisher.init_harness import (
-    ATTRIBUTION,
     BASE_VIEWS,
     BRANCH,
     CURRENT,
@@ -53,7 +52,6 @@ from tests.publisher.init_harness import (
     line,
     load_init,
     no_token,
-    project_settings,
     review_token_file,
     snapshot,
     transitions,
@@ -570,8 +568,6 @@ def test_observed_manual_rows_are_omitted(
     sandbox: Sandbox, capfd: pytest.CaptureFixture[str], mode: str
 ) -> None:
     """Scenario: Observed done."""
-    attribution = f"service.version=1, vcs.repository.name={CONSUMER}"
-    project_settings(sandbox, {"env": {"OTEL_RESOURCE_ATTRIBUTES": attribution}})
     sandbox.github.secrets.update({"CLAUDE_CODE_OAUTH_TOKEN", "GRAFANA_SERVICE_ACCOUNT_TOKEN"})
     sandbox.github.variables["GRAFANA_URL"] = "https://stack.grafana.net"
     project = sandbox.github.add(linked=CONSUMER)
@@ -751,7 +747,7 @@ UNREADABLE: dict[str, tuple[str, Callable[[Sandbox], object], list[str]]] = {
     "user-settings-malformed": (
         "--dry-run",
         _user_settings_malformed,
-        ["plugin-channel", "telemetry-attribution"],
+        ["plugin-channel"],
     ),
     "project-read": ("--confirm", _fault("project-read"), list(PROJECT_ROWS)),
     "installation-read": (
@@ -764,16 +760,6 @@ UNREADABLE: dict[str, tuple[str, Callable[[Sandbox], object], list[str]]] = {
             }
         ),
         ["agent-identity"],
-    ),
-    "project-settings-shape": (
-        "--dry-run",
-        lambda sb: project_settings(sb, {"env": []}),
-        ["telemetry-attribution"],
-    ),
-    "project-settings-value": (
-        "--dry-run",
-        lambda sb: project_settings(sb, {"env": {"OTEL_RESOURCE_ATTRIBUTES": 1}}),
-        ["telemetry-attribution"],
     ),
 }
 

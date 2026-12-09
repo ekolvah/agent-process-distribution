@@ -522,7 +522,7 @@ def _json_object(path: Path) -> tuple[str | None, dict[str, Any]]:
     return text, data
 
 
-def _settings_text(ctx: Context, repo: str) -> tuple[str | None, str]:
+def _settings_text(ctx: Context) -> tuple[str | None, str]:
     text, data = _json_object(ctx.root / SETTINGS)
     wanted = _render_settings(ctx.version)
     for key in ("extraKnownMarketplaces", "enabledPlugins"):
@@ -541,8 +541,7 @@ def _settings_text(ctx: Context, repo: str) -> tuple[str | None, str]:
     if plugins.get(PLUGIN, True) is not True:
         raise Conflict(f"`{PLUGIN}` is set to {json.dumps(plugins[PLUGIN])}")
     entry = wanted["extraKnownMarketplaces"][MARKETPLACE]
-    attribution = manual.pending_attribution(_target(ctx, repo))
-    if market == entry and PLUGIN not in plugins and starts == new_starts and not attribution:
+    if market == entry and PLUGIN not in plugins and starts == new_starts:
         return text, text or ""
     if text is not None and text != manual.json_text(data):
         raise Conflict(
@@ -553,8 +552,6 @@ def _settings_text(ctx: Context, repo: str) -> tuple[str | None, str]:
     updated = _without_plugin(data)
     updated["extraKnownMarketplaces"] = {**marketplaces, MARKETPLACE: entry}
     updated["hooks"] = {**hooks, "SessionStart": new_starts}
-    if attribution:
-        updated["env"] = {**data.get("env", {}), manual.ATTRIBUTION: attribution}
     return text, manual.json_text(updated)
 
 
@@ -660,7 +657,7 @@ def _consumer_steps(ctx: Context, repo: str) -> list[Step]:
         _file_step(ctx, "dependabot", DEPENDABOT, _dependabot_text),
         *([_file_step(ctx, "quality", quality.DECLARATION, _quality_text)] if seed else []),
         _file_step(ctx, "pre-commit", PRE_COMMIT, _pre_commit_text),
-        _file_step(ctx, "settings", SETTINGS, lambda c: _settings_text(c, repo)),
+        _file_step(ctx, "settings", SETTINGS, _settings_text),
         _file_step(ctx, "check", CHECK, _copied_text(CHECK, TEMPLATES / "skill_check.py")),
         _file_step(ctx, "rules", RULES, _copied_text(RULES, ALWAYS_ON, f"{MANAGED}\n\n")),
     ]
