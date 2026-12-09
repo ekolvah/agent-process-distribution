@@ -12,6 +12,7 @@ import re
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Literal
 
 import pytest
 
@@ -104,7 +105,7 @@ class _Grafana:
         events: list[_Event] | None = None,
         lookback: int = 0,
         error: Exception | None = None,
-        surface: str = "cli",
+        surface: Literal["cli", "desktop"] = "cli",
     ) -> None:
         self.starts = {"s-a": _START, "s-b": _START + 600} if starts is None else starts
         self.active = {"s-a": 1800, "s-b": 900} if active is None else active
@@ -124,12 +125,8 @@ class _Grafana:
 
     def _service(self, query: str) -> bool:
         service = "claude-code" if self.surface == "cli" else "claude-code-desktop"
-        matcher = re.search(r'service_name(=~?)"([^"]*)"', query)
-        if matcher is None:
-            return False
-        if matcher.group(1) == "=":
-            return matcher.group(2) == service
-        return re.fullmatch(matcher.group(2), service) is not None
+        matcher = re.search(r'service_name=~"([^"]*)"', query)
+        return matcher is not None and re.fullmatch(matcher.group(1), service) is not None
 
     def prometheus(self, query: str, time: float) -> Sequence[Mapping[str, object]]:
         self.calls.append(("prometheus", query, time))
@@ -234,7 +231,7 @@ _TELEMETRY = (
 
 
 @pytest.mark.parametrize("surface", ["cli", "desktop"])
-def test_task_pr_merged(tmp_path: Path, surface: str) -> None:
+def test_task_pr_merged(tmp_path: Path, surface: Literal["cli", "desktop"]) -> None:
     path = _csv(_tree(tmp_path))
     grafana = _Grafana(surface=surface)
     code = _run(tmp_path, _GitHub(_pull()), grafana)
