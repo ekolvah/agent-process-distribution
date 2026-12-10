@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.36.2](https://github.com/ekolvah/agent-process-distribution/compare/v3.36.1...v3.36.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* init-drops-telemetry-attribution ([#559](https://github.com/ekolvah/agent-process-distribution/issues/559)) ([93cfb7d](https://github.com/ekolvah/agent-process-distribution/commit/93cfb7dd46e1c5eea5e7e4d074b967cb8a0dcd70))
+
 ## [3.36.1](https://github.com/ekolvah/agent-process-distribution/compare/v3.36.0...v3.36.1) (2026-12-09)
 
 
